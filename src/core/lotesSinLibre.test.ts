@@ -24,8 +24,8 @@ describe('lotesSinLibre', () => {
 
 describe('clasificarLote con la columna «Meses» de la hoja', () => {
   const base = { libre: 5, almacen: '1030', fecha: null as Date | null };
-  it('un lote sin fecha con Meses = 0 es corta caducidad (como lo cuenta la hoja)', () => {
-    expect(clasificarLote({ ...base, meses: 0 }, hoy)).toBe('VIGENCIA');
+  it('un lote sin fecha con Meses = 0 no es corta caducidad fuera del 1032', () => {
+    expect(clasificarLote({ ...base, meses: 0 }, hoy)).toBeNull();
   });
   it('con fecha manda la regla de días (< 365), no la columna Meses', () => {
     expect(clasificarLote({ ...base, fecha: new Date(2027, 10, 8), meses: 12 }, hoy)).toBeNull(); // 368 días

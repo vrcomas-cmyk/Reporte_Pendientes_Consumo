@@ -1,9 +1,16 @@
+import { claveCodigo } from '@/lib/text';
+import { detalle12Cerrados } from '@/modules/analytics/promedio12';
 import { useMemo } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Sparkles } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { EvolChart, TrendBadge, StatTile } from '@/modules/analytics/ui';
-import { SugTable, ConsumoTable, LotesTable, PrecioCondicionBox } from '@/modules/analytics/panels/_shared';
+import { EvolChart, TrendBadge } from '@/modules/analytics/ui';
+import { SugTable, ConsumoTable, PrecioCondicionBox } from '@/modules/analytics/panels/_shared';
+import { InventarioCentros } from '../components/InventarioCentros';
+import { MaterialesRelacionados } from '../components/MaterialesRelacionados';
+import { filasPorCentro, totalCentros } from '@/core/inventarioPorCentro';
+import { useFacturacionLibros } from '@/modules/analytics/useFacturacionLibros';
+import { useParecidosStore } from '@/store/parecidosStore';
 import { formatNumber } from '@/lib/utils';
 import { exportXlsx, stamp } from '@/lib/exportXlsx';
 import { serieMaterial, tendenciaTexto } from '@/core/resumenFac';
@@ -31,13 +38,11 @@ function diasHasta(fecha: string | null): number | null {
   return Math.round((d.getTime() - now.getTime()) / 86400000);
 }
 
-const TABS: { key: MaterialHubTab; label: string }[] = [
-  { key: 'resumen', label: 'Resumen' }, { key: 'inventario', label: 'Inventario' },
-  { key: 'pedidos', label: 'Pedidos' }, { key: 'consumo', label: 'Consumo' },
-  { key: 'ventas', label: 'Ventas' }, { key: 'notas', label: 'Notas' },
-  { key: 'historial', label: 'Historial' }, { key: 'compatibilidad', label: 'Compatibilidad' },
-  { key: 'ofrecer', label: 'A quién ofrecer' },
-];
+type Pestana = 'inventario' | 'pedidos' | 'consumo' | 'ofrecer' | 'notas';
+
+/** Las pestañas anteriores (resumen, ventas, compatibilidad, historial) se reunieron en estas cinco. */
+const pestanaDe = (t: MaterialHubTab | undefined): Pestana =>
+  t === 'pedidos' ? 'pedidos' : t === 'consumo' || t === 'ventas' ? 'consumo' : t === 'ofrecer' || t === 'compatibilidad' ? 'ofrecer' : t === 'notas' || t === 'historial' ? 'notas' : 'inventario';
 
 /** Vista 360 de un material (req. 6): inventario, pedidos, consumo, ventas,
  * clientes compatibles e historial en un solo panel lateral con pestañas
@@ -56,10 +61,18 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
   // en cascada" que terminó en Maximum update depth exceeded al cambiar de
   // tab (bug real, corregido junto con el mal uso de push() abajo).
   const lotesF = useMemo(() => lotes.filter((l) => norm(l.material) === norm(mat)), [lotes, mat]);
-  const totalUni = useMemo(() => lotesF.reduce((s, l) => s + l.cantidadDisp, 0), [lotesF]);
   const sug = useMemo(() => sugFor(bo, mat), [bo, mat]);
   const cons = useMemo(() => consFor(result?.consumo ?? [], mat), [result, mat]);
   const serie = useMemo(() => serieMaterial(rf, mat), [rf, mat]);
+  useFacturacionLibros();
+  const calculando = a.facturacionCalculando;
+  const rssMat = (a.rssDisp ?? a.rss)?.mats.get(claveCodigo(mat));
+  const centros = useMemo(
+    () => filasPorCentro(rssMat, a.lotesTodosLibros, mat, (c) => ['1030', '1031', '1060'].reduce((s, al) => s + detalle12Cerrados(a, mat, c, al).promedio, 0)),
+    // `detalle12Cerrados` solo lee `facMensual` y `rss`.
+    [rssMat, a.lotesTodosLibros, a.facMensual, a.rss, mat],
+  );
+  const total = useMemo(() => totalCentros(centros), [centros]);
   const oportunidades = useConocimientoStore((s) => s.oportunidades);
   const fichas = useConocimientoStore((s) => s.clientes);
   const clientesByDest = useConocimientoStore((s) => s.clientesByDest);
@@ -89,8 +102,8 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
   const diasVigencia = oportunidadAbierta
     ? diasHasta(oportunidadAbierta.fechaCaducidad)
     : diasHasta(loteReal?.fechaCaducidad ?? lotesF[0]?.fechaCaducidad ?? null);
-  const precioOferta = oportunidadAbierta?.precioOferta || loteReal?.precioOferta || enrich.matPrecioOferta(mat);
-  const precioLista = enrich.matPrecioOferta(mat);
+  const precioOferta = oportunidadAbierta?.precioOferta || loteReal?.precioOferta || (a.preciosAutorizados.precio(mat, condicionEfectivaMaterial(mat, sug, a.invCondicion) ?? '') ?? 0);
+  const precioLista = undefined; // la app no tiene precio de lista por cliente: el descuento no se estima con el precio de oferta
   const pesos = useScoringWeightsStore((s) => s.pesos);
   const perms = usePermissionsStore((s) => s.perms);
   const scoreExplainOculto = isDetailHidden(perms, 'oportunidades', 'scoreExplain');
@@ -141,30 +154,67 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
     })), 'Clientes compatibles');
   }
 
+  const sector = enrich.matSector(mat);
+  const grupo = enrich.matGrupo(mat);
+  const um = enrich.matUm(mat);
+  const falta = total.pendiente > total.disponible;
+  const pestanas: { key: Pestana; label: string }[] = [
+    { key: 'inventario', label: 'Inventario' },
+    { key: 'pedidos', label: `Pedidos (${sug.length})` },
+    { key: 'consumo', label: 'Ventas y consumo' },
+    { key: 'ofrecer', label: `A quién ofrecer (${matchesAceptan.length})` },
+    { key: 'notas', label: 'Notas e historial' },
+  ];
+
   return (
     <div>
-      <h2 className="font-display text-lg font-semibold">{mat}</h2>
-      <p className="mt-1 text-sm text-text-muted">{enrich.matTexto(mat) || 'Sin descripción'} · {lotesF.length} lote(s) · {formatNumber(totalUni)} unidades</p>
-      <div className="mt-3"><HubLinks material={mat} /></div>
+      <header className="flex flex-wrap items-start justify-between gap-3 pr-8">
+        <div className="min-w-0">
+          <h2 className="text-balance font-display text-xl font-semibold">{enrich.matTexto(mat) || rssMat?.desc || 'Sin descripción'}</h2>
+          <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm">
+            {([['Material', mat], ['UM', um], ['Sector', sector], ['Grupo', grupo]] as const).filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} className="flex gap-1.5"><dt className="text-text-muted">{k}</dt><dd className={k === 'Material' ? 'font-mono font-semibold' : 'font-medium'}>{v}</dd></div>
+            ))}
+          </dl>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => useParecidosStore.getState().abrir({ material: mat, pendiente: total.pendiente || undefined })}>
+            <Sparkles className="size-3.5" /> Buscar parecidos
+          </Button>
+          <HubLinks material={mat} />
+        </div>
+      </header>
 
-      <Tabs defaultValue={panel.tab ?? 'resumen'} onValueChange={(v) => replaceTop({ ...panel, tab: v as MaterialHubTab })} className="mt-4">
+      {/* Una sola franja de cifras: primero lo que se puede surtir, contra lo que se debe. */}
+      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:grid-cols-5">
+        {([
+          ['Disponible en todos los centros', formatNumber(total.disponible), ''],
+          ['Pendiente por surtir', formatNumber(total.pendiente), falta ? 'text-danger' : ''],
+          ['En tránsito', formatNumber(total.transito), ''],
+          ['Almacén 1032 (corta caducidad)', formatNumber(total.alm1032), total.alm1032 > 0 ? 'text-warning' : ''],
+          ['Meses de cobertura', calculando ? '…' : total.cobertura === null ? 'NA' : formatNumber(Math.round(total.cobertura * 10) / 10), ''],
+        ] as const).map(([k, v, tono]) => (
+          <div key={k} className="flex flex-col justify-between gap-1 bg-bg-elevated px-3 py-2.5 last:col-span-2 sm:last:col-span-1">
+            <dt className="text-xs text-text-muted">{k}</dt>
+            <dd className={`font-mono text-xl font-semibold tabular-nums ${tono}`}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {oportunidadAbierta && <p className="mt-2 text-sm text-text-muted">Oportunidad abierta: <span className="font-medium text-text">{oportunidadAbierta.estado}</span></p>}
+
+      <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-start">
+        <MaterialesRelacionados items={relacionados} onAbrir={(material) => push({ type: 'materialHub', material })} />
+        <div className="min-w-0 flex-1">
+      <Tabs value={pestanaDe(panel.tab)} onValueChange={(v) => replaceTop({ ...panel, tab: v as MaterialHubTab })} >
         <TabsList>
-          {TABS.map((t) => <TabsTrigger key={t.key} value={t.key}>{t.label}</TabsTrigger>)}
+          {pestanas.map((t) => <TabsTrigger key={t.key} value={t.key}>{t.label}</TabsTrigger>)}
         </TabsList>
 
-        <TabsContent value="resumen">
-          <div className="flex flex-wrap gap-2">
-            <StatTile label="Inventario" value={formatNumber(totalUni)} />
-            <StatTile label="Sugerencias" value={String(sug.length)} />
-            <StatTile label="Consumo (clientes)" value={String(cons.length)} />
-            {oportunidadAbierta && <StatTile label="Oportunidad" value={oportunidadAbierta.estado} />}
-            <StatTile label="Destinatarios que aceptan" value={String(matchesAceptan.length)} tone={matchesAceptan.length === 0 ? 'text-danger' : undefined} />
-          </div>
-          <PrecioCondicionBox a={a} material={mat} />
-        </TabsContent>
-
         <TabsContent value="inventario">
-          {lotesF.length > 0 ? <LotesTable lotes={lotesF} a={a} material={mat} /> : <p className="text-sm text-text-muted">Sin lotes registrados.</p>}
+          <div className="flex flex-col gap-4">
+            <InventarioCentros a={a} material={mat} filas={centros} calculando={calculando} />
+            <PrecioCondicionBox a={a} material={mat} />
+          </div>
         </TabsContent>
 
         <TabsContent value="pedidos">
@@ -172,21 +222,18 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
         </TabsContent>
 
         <TabsContent value="consumo">
+          <div className="mb-2"><TrendBadge t={tendenciaTexto(serie)} /></div>
+          <EvolChart serie={serie} onMonth={(mes) => push({ type: 'clientesMes', material: mat, mes })} />
+          <h3 className="mb-2 mt-4 text-sm font-semibold">Consumo por cliente ({cons.length})</h3>
           <ConsumoTable list={cons} a={a} push={push} />
         </TabsContent>
 
-        <TabsContent value="ventas">
-          <div className="mb-2"><TrendBadge t={tendenciaTexto(serie)} /></div>
-          <EvolChart serie={serie} onMonth={(mes) => push({ type: 'clientesMes', material: mat, mes })} />
-        </TabsContent>
-
         <TabsContent value="notas">
+          <h3 className="mb-2 text-sm font-semibold">Notas</h3>
           <NotasMaterial material={mat} push={push} />
-        </TabsContent>
-
-        <TabsContent value="historial">
+          <h3 className="mb-2 mt-4 text-sm font-semibold">Ofertas registradas</h3>
           {ofertasMaterial.length === 0 ? (
-            <p className="text-sm text-text-muted">Sin ofertas registradas para este material todavía. Se registran desde la pestaña Compatibilidad, botón "Ofertar".</p>
+            <p className="text-sm text-text-muted">Sin ofertas registradas para este material todavía. Se registran desde la pestaña «A quién ofrecer», botón "Ofertar".</p>
           ) : (
             <div className="flex flex-col gap-2">
               {ofertasMaterial.map((o) => (
@@ -202,7 +249,32 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
           )}
         </TabsContent>
 
-        <TabsContent value="compatibilidad">
+        <TabsContent value="ofrecer">
+          <p className="mb-2 text-xs text-text-muted">
+            Clientes con ficha (qué aceptan) o con una excepción por material, evaluados contra
+            {oportunidadAbierta ? ' la Oportunidad abierta de este lote' : loteReal ? ` el lote ${loteReal.lote}` : ' la condición general del material (sin un lote específico)'}.
+          </p>
+          {matches.length === 0 && (
+            <p className="text-sm text-text-muted">Ningún cliente tiene ficha ni excepción por material configurada todavía. Crea o edita fichas en la pestaña Clientes de Oportunidades.</p>
+          )}
+          <div className="flex flex-col gap-2">
+            {matches.map((m) => (
+              <div key={m.dest} className={`flex items-center justify-between gap-3 rounded-lg border p-2.5 ${m.evaluacion.acepta ? 'border-success/40 bg-success/5' : 'border-border border-dashed'}`}>
+                <div className="min-w-0 flex-1">
+                  <button className="truncate text-left text-sm font-medium text-text hover:text-accent" onClick={() => push({ type: 'clienteDetalle', dest: m.dest })}>{m.razonSocial}</button>
+                  <p className={`mt-0.5 text-xs ${m.evaluacion.acepta ? 'text-success' : 'text-text-faint'}`}>
+                    {m.evaluacion.acepta ? 'Acepta' : 'No acepta'} · {m.evaluacion.motivos.join(' · ')}
+                  </p>
+                </div>
+                {m.evaluacion.acepta && (
+                  <Button size="sm" onClick={() => push({ type: 'clienteConocimiento', dest: m.dest, razonSocial: m.razonSocial, tab: 'ofertas', prefillMaterial: mat, prefillOportunidadId: oportunidadAbierta?.id })}>
+                    Ofertar
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="mt-6">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-text">Clientes compatibles ({aceptados.length})</h3>
             <Button size="sm" variant="outline" onClick={exportarCompatibles} disabled={aceptados.length === 0}>
@@ -238,53 +310,12 @@ export function MaterialHubPanel({ panel, a }: { panel: Extract<Panel, { type: '
               </div>
             </details>
           )}
-        </TabsContent>
-        <TabsContent value="ofrecer">
-          <p className="mb-2 text-xs text-text-muted">
-            Clientes con ficha (qué aceptan) o con una excepción por material, evaluados contra
-            {oportunidadAbierta ? ' la Oportunidad abierta de este lote' : loteReal ? ` el lote ${loteReal.lote}` : ' la condición general del material (sin un lote específico)'}
-            {' '}— sin salir de este panel.
-          </p>
-          {matches.length === 0 && (
-            <p className="text-sm text-text-muted">Ningún cliente tiene ficha ni excepción por material configurada todavía. Crea o edita fichas en la pestaña Clientes de Oportunidades.</p>
-          )}
-          <div className="flex flex-col gap-2">
-            {matches.map((m) => (
-              <div key={m.dest} className={`flex items-center justify-between gap-3 rounded-lg border p-2.5 ${m.evaluacion.acepta ? 'border-success/40 bg-success/5' : 'border-border border-dashed'}`}>
-                <div className="min-w-0 flex-1">
-                  <button className="truncate text-left text-sm font-medium text-text hover:text-accent" onClick={() => push({ type: 'clienteDetalle', dest: m.dest })}>{m.razonSocial}</button>
-                  <p className={`mt-0.5 text-xs ${m.evaluacion.acepta ? 'text-success' : 'text-text-faint'}`}>
-                    {m.evaluacion.acepta ? 'Acepta' : 'No acepta'} · {m.evaluacion.motivos.join(' · ')}
-                  </p>
-                </div>
-                {m.evaluacion.acepta && (
-                  <Button size="sm" onClick={() => push({ type: 'clienteConocimiento', dest: m.dest, razonSocial: m.razonSocial, tab: 'ofertas', prefillMaterial: mat, prefillOportunidadId: oportunidadAbierta?.id })}>
-                    Ofertar
-                  </Button>
-                )}
-              </div>
-            ))}
           </div>
         </TabsContent>
       </Tabs>
 
-      {relacionados.length > 0 && (
-        <div className="mt-6 border-t border-border pt-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-faint">Materiales relacionados</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {relacionados.map((r) => (
-              <button
-                key={r.material}
-                className="rounded-full border border-border bg-bg-elevated px-2.5 py-1 text-xs text-text-muted hover:border-accent hover:text-accent"
-                onClick={() => push({ type: 'materialHub', material: r.material })}
-                title={`${r.clientesEnComun} cliente(s) en común`}
-              >
-                <span className="font-mono">{r.material}</span> {r.texto && `· ${r.texto}`}
-              </button>
-            ))}
-          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -297,7 +328,7 @@ function NotasMaterial({ material, push }: { material: string; push: (p: Panel) 
   const todasObservaciones = useConocimientoStore((s) => s.observaciones);
   const observaciones = useMemo(() => todasObservaciones.filter((o) => norm(o.material ?? '') === norm(material)), [todasObservaciones, material]);
   if (observaciones.length === 0) {
-    return <p className="text-sm text-text-muted">Sin observaciones para este material todavía. Se agregan desde la ficha de cada cliente, en la pestaña Compatibilidad.</p>;
+    return <p className="text-sm text-text-muted">Sin observaciones para este material todavía. Se agregan desde la ficha de cada cliente, en la pestaña «A quién ofrecer».</p>;
   }
   return (
     <ul className="flex flex-col gap-2">

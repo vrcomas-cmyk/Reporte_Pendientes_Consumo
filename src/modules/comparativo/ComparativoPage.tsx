@@ -1,23 +1,29 @@
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useGruposPorDefecto } from '@/hooks/useGruposPorDefecto';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
 import { ArrowLeftRight, ChevronDown, ChevronRight, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHeader, TableRow, SortableTableHead } from '@/components/ui/table';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { ReportPage, PageHeader, ExportButton, KpiBand, SegmentedControl, CalculandoIndices, ALTURA_TABLA } from '@/components/layout/report';
+import { ReportPage, PageHeader, FilterBar, ExportButton, KpiBand, SegmentedControl, CalculandoIndices, ALTURA_TABLA, PasosAyuda } from '@/components/layout/report';
 import { MonthRangeFilter } from '@/modules/analytics/ui/MonthRangeFilter';
 import { PasteCodesChip, PasteCodesFilter } from '@/modules/analytics/ui';
 import { useAnalytics } from '@/modules/analytics/AnalyticsContext';
 import { useFacturacionLibros } from '@/modules/analytics/useFacturacionLibros';
 import { useFaseFacturacion } from '@/modules/analytics/faseFacturacion';
+import { useFacturacionStore } from '@/store/facturacionStore';
+import { cumplimiento, presupuestoEnRango, presupuestoFiltrado, type FiltroPresupuesto } from '@/core/presupuestoPeriodos';
+import { mesKey } from '@/core/resumenFac';
 import { usePanelStore } from '@/store/panelStore';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useSort } from '@/hooks/useSort';
 import { cn, formatCurrency, formatNumber } from '@/lib/utils';
 import { exportXlsx, stamp } from '@/lib/exportXlsx';
 import {
-  compararPeriodos, desplazarPeriodo, etiquetaPeriodo, opcionesPeriodo, periodoAnioEnCurso, periodoAnterior, serieMensualMaterial, ultimosMesesCerrados, valorPeriodo, variacionPct,
+  compararPeriodos, desplazarPeriodo, periodosYTD, rfPorGruposCliente, etiquetaPeriodo, opcionesPeriodo, periodoAnioEnCurso, periodoAnterior, serieMensualMaterial, ultimosMesesCerrados, valorPeriodo, variacionPct,
   type FilaComparativo, type Granularidad, type NivelComparativo, type Periodo, type Ruta,
 } from '@/core/comparativoPeriodos';
 
@@ -66,6 +72,8 @@ export function ComparativoPage() {
   const [ruta, setRuta] = usePersistedState<Ruta>('comparativo.ruta', {});
   const [pegados, setPegados] = usePersistedState<string[]>('comparativo.pegados', []);
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
+  const [ytdMesEnCurso, setYtdMesEnCurso] = usePersistedState<boolean>('comparativo.ytdMesEnCurso', false);
+  const presupuestoDet = useFacturacionStore((s) => s.presupuestoDet);
 
   const solo = vista === 'solo';
   const meses = a.mesesDisponibles;
@@ -85,6 +93,16 @@ export function ComparativoPage() {
   }, [opciones]);
   const cambiarGran = (g: Granularidad) => { setGran(g); ponerPorOmision(g); };
 
+  // YTD: enero..último mes cerrado del año actual contra los mismos meses del año anterior (rango libre).
+  const ytd = useMemo(() => periodosYTD(meses, new Date(), ytdMesEnCurso), [meses, ytdMesEnCurso]);
+  const aplicarYTD = () => {
+    if (!ytd) return;
+    setGran('rango');
+    setPeriodoA(ytd.A);
+    setPeriodoB(ytd.B);
+  };
+  const esYTD = !!ytd && gran === 'rango' && periodoA.desde === ytd.A.desde && periodoA.hasta === ytd.A.hasta && periodoB.desde === ytd.B.desde && periodoB.hasta === ytd.B.hasta;
+
   // Un solo periodo: el preset calcula el rango; "libre" lo deja como esté.
   const aplicarPreset = (p: Preset) => {
     setPreset(p);
@@ -101,11 +119,59 @@ export function ComparativoPage() {
   const labelA = !solo && listo ? etiquetaPeriodo(periodoA) : 'A';
   const labelB = listo ? etiquetaPeriodo(periodoVisto) : 'B';
 
+  // Grupo cliente: mismo filtro y mismo valor predefinido que el resto de los módulos.
+  const grupoDe = useMemo(() => (c: string) => a.enrich.grupoCliente(c) || c, [a.enrich]);
+  const grupoOpciones = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of a.facturacion.rf?.rows ?? []) set.add(grupoDe(String(r.gpoCte ?? '').trim()) || '(sin grupo)');
+    return [...set].sort();
+  }, [a.facturacion.rf, grupoDe]);
+  const [grupoClientes, setGrupoClientes, reiniciarGrupos] = useGruposPorDefecto(grupoOpciones);
+  const rfVista = useMemo(() => (a.facturacion.rf ? rfPorGruposCliente(a.facturacion.rf, grupoClientes, grupoDe) : null), [a.facturacion.rf, grupoClientes, grupoDe]);
+
   const resultado = useMemo(
-    () => (listo && a.facturacion.rf ? compararPeriodos(a.facturacion.rf, a.enrich, solo ? null : periodoA, periodoVisto, nivel, ruta, pegados) : null),
-    [listo, solo, a.facturacion.rf, a.enrich, periodoA, periodoVisto, nivel, ruta, pegados],
+    () => (listo && rfVista ? compararPeriodos(rfVista, a.enrich, solo ? null : periodoA, periodoVisto, nivel, ruta, pegados) : null),
+    [listo, solo, rfVista, a.enrich, periodoA, periodoVisto, nivel, ruta, pegados],
   );
   const filas = resultado?.filas ?? [];
+
+  // ---- Presupuesto: solo por gerencia / sector / grupo de artículo (no existe por material). Con materiales pegados o a nivel Material no se muestra. ----
+  const ctxPto = useMemo(() => ({ sectorDeGerente: (sec: string, g: string) => a.enrich.sectorDeGerente(sec, g), grupoCliente: (c: string) => a.enrich.grupoCliente(c) || c }), [a.enrich]);
+  const filtroRuta = useMemo<FiltroPresupuesto>(() => ({
+    gerente: ruta.gerente, sectores: ruta.sector ? [ruta.sector] : [], gruposArticulo: ruta.grupo ? [ruta.grupo] : [], conFiltroSinPresupuesto: pegados.length > 0,
+    gruposCliente: grupoClientes.length < grupoOpciones.length ? grupoClientes : [],
+  }), [ruta, pegados.length, grupoClientes, grupoOpciones.length]);
+  const motivoSinPto = presupuestoDet.length === 0
+    ? 'No hay presupuesto cargado (libro de ventas vs presupuesto).'
+    : pegados.length ? 'El presupuesto no existe por material: con materiales pegados no se muestra.'
+      : nivel === 'material' ? 'El presupuesto no existe por material: sube a Grupo de artículo o Sector para verlo.' : '';
+  const verPto = !motivoSinPto;
+  const ptoTotal = useMemo(() => {
+    if (!verPto || !listo) return null;
+    const pf = presupuestoFiltrado(presupuestoDet, filtroRuta, ctxPto);
+    return {
+      a: solo ? null : presupuestoEnRango(pf, mesKey(periodoA.desde), mesKey(periodoA.hasta)),
+      b: presupuestoEnRango(pf, mesKey(periodoVisto.desde), mesKey(periodoVisto.hasta)),
+    };
+  }, [verPto, listo, presupuestoDet, filtroRuta, ctxPto, solo, periodoA, periodoVisto]);
+  const ptoFilas = useMemo(() => {
+    const m = new Map<string, { a: number | null; b: number | null }>();
+    if (!verPto || !listo) return m;
+    for (const f of filas) {
+      const fr: FiltroPresupuesto = { ...filtroRuta };
+      if (nivel === 'gerente') fr.gerente = f.clave;
+      else if (nivel === 'sector') fr.sectores = [f.clave];
+      else if (nivel === 'grupo') fr.gruposArticulo = [f.clave];
+      const pf = presupuestoFiltrado(presupuestoDet, fr, ctxPto);
+      m.set(f.clave, {
+        a: solo ? null : presupuestoEnRango(pf, mesKey(periodoA.desde), mesKey(periodoA.hasta)),
+        b: presupuestoEnRango(pf, mesKey(periodoVisto.desde), mesKey(periodoVisto.hasta)),
+      });
+    }
+    return m;
+  }, [verPto, listo, filas, filtroRuta, nivel, presupuestoDet, ctxPto, solo, periodoA, periodoVisto]);
+  const pctCumpl = (c: number | null) => (c == null ? '—' : `${(c * 100).toFixed(1)}%`);
+  const tonoCumpl = (c: number | null) => (c == null ? 'text-text-faint' : c >= 1 ? 'text-success' : c >= 0.9 ? 'text-warning' : 'text-danger');
 
   // Pegar materiales lleva directo al nivel Material (es lo que se espera ver).
   const cambiarPegados = (codes: string[]) => {
@@ -200,7 +266,7 @@ export function ComparativoPage() {
   const esMaterial = nivel === 'material';
   const colNivel = NIVELES.find((n) => n.value === nivel)!.col;
   const rutaChips = (['gerente', 'sector', 'grupo'] as const).filter((c) => ruta[c]);
-  const nCols = (esMaterial ? 1 : 2) + (solo ? 3 : 7) + (esMaterial ? (solo ? 6 : 7) : 0);
+  const nCols = (esMaterial ? 1 : 2) + (solo ? 3 : 7) + (esMaterial ? (solo ? 6 : 7) : 0) + (verPto ? (solo ? 2 : 3) : 0);
 
   return (
     <ReportPage>
@@ -212,7 +278,14 @@ export function ComparativoPage() {
         actions={<ExportButton onClick={exportar} />}
       />
 
-      <Card className="flex flex-wrap items-center gap-3 p-3">
+      <FilterBar
+        ayuda={<PasosAyuda pasos={[['Elegir qué comparar', 'Cambia entre «Comparar A vs B» y «Un solo periodo», y elige el tipo de comparación y los periodos.'], ['Atajos', '«Atajos de periodo» intercambia A y B, pone A como periodo o año anterior, o arma el año a la fecha.'], ['Filtrar', 'Grupo de cliente arriba; «Más filtros» permite pegar materiales. «Limpiar filtros» regresa todo.']]} />}
+        onClear={() => { reiniciarGrupos(); setPegados([]); }}
+        masActivos={pegados.length ? 1 : 0}
+        mas={<PasteCodesFilter value={pegados} onChange={cambiarPegados} label="material" />}
+        chips={pegados.length > 0 ? <PasteCodesChip value={pegados} onChange={cambiarPegados} label="material" /> : undefined}
+      >
+        <GrupoClienteFilter opciones={grupoOpciones} seleccion={grupoClientes} onChange={setGrupoClientes} />
         <SegmentedControl<Vista>
           ariaLabel="Vista"
           value={vista}
@@ -245,19 +318,35 @@ export function ComparativoPage() {
                 {selector('B')}
               </>
             )}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant={esYTD ? 'default' : 'outline'} size="sm">Atajos de periodo<ChevronDown className="size-3.5" aria-hidden /></Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="flex w-64 flex-col items-stretch gap-2 text-[13px]">
             <Button variant="outline" size="sm" title="Intercambia el periodo A con el B" onClick={() => { const x = periodoA; setPeriodoA(periodoB); setPeriodoB(x); }} disabled={!listo}>
               <ArrowLeftRight className="mr-1 size-3.5" />A ↔ B
             </Button>
             <Button variant="outline" size="sm" title="Pone en A el periodo inmediato anterior al B" onClick={() => setPeriodoA(periodoAnterior(periodoB))} disabled={!listo}>A = periodo anterior</Button>
             <Button variant="outline" size="sm" title="Pone en A el mismo periodo del año anterior al B" onClick={() => setPeriodoA(desplazarPeriodo(periodoB, -12))} disabled={!listo}>A = año anterior</Button>
+            <Button variant={esYTD ? 'default' : 'outline'} size="sm" title={ytd ? `B = ${etiquetaPeriodo(ytd.B)}, A = ${etiquetaPeriodo(ytd.A)}: el año a la fecha contra los mismos meses del año anterior` : 'En enero todavía no hay meses cerrados del año'} onClick={aplicarYTD} disabled={!ytd}>YTD vs año anterior</Button>
+            <label className="flex items-center gap-1.5 text-xs text-text-muted" title="Por omisión el YTD llega al último mes cerrado; el mes en curso tiene venta incompleta y se compararía contra un mes completo del año anterior.">
+              <input type="checkbox" className="accent-accent" checked={ytdMesEnCurso} onChange={(e) => setYtdMesEnCurso(e.target.checked)} />
+              Incluir mes en curso
+            </label>
+              </PopoverContent>
+            </Popover>
           </>
         )}
-        <div className="h-6 w-px bg-border" />
-        <PasteCodesFilter value={pegados} onChange={cambiarPegados} label="material" />
-        <PasteCodesChip value={pegados} onChange={cambiarPegados} label="material" />
-      </Card>
+      </FilterBar>
 
       {!listo && <EmptyState title={solo ? 'Elige el periodo a revisar.' : 'Elige los dos periodos a comparar.'} description={solo ? 'Año en curso, últimos meses cerrados o un periodo libre.' : 'Periodo A = base, Periodo B = el que se compara contra A.'} />}
+
+      {!solo && esYTD && ytd && (ytd.incluyeMesEnCurso || ytd.mesesFaltantes.length > 0) && (
+        <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-text">
+          {ytd.incluyeMesEnCurso && <>El mes en curso está incluido: su venta es parcial y se compara contra el mes completo del año anterior. </>}
+          {ytd.mesesFaltantes.length > 0 && <>Sin datos de facturación en {ytd.mesesFaltantes.join(', ')}: la comparación de esos meses no es válida.</>}
+        </p>
+      )}
 
       {resultado && total && (
         <>
@@ -265,7 +354,11 @@ export function ComparativoPage() {
             <KpiBand
               titulo={`Periodo ${labelB}`}
               principal={{ etiqueta: 'Venta', valor: formatCurrency(total.b.imp), sub: `${formatNumber(total.b.cant)} u. · ${formatNumber(resultado.materiales)} materiales` }}
-              pie="Venta = importe facturado del periodo (las devoluciones restan). Precio promedio = importe ÷ cantidad del periodo; mínimo y máximo = la fila de facturación (cliente + centro + mes) más barata y más cara."
+              metricas={ptoTotal ? [
+                { etiqueta: 'Presupuesto', valor: ptoTotal.b == null ? '—' : formatCurrency(ptoTotal.b) },
+                { etiqueta: 'Cumplimiento', valor: <span className={tonoCumpl(cumplimiento(total.b.imp, ptoTotal.b))}>{pctCumpl(cumplimiento(total.b.imp, ptoTotal.b))}</span> },
+              ] : undefined}
+              pie={`Venta = importe facturado del periodo (las devoluciones restan). Precio promedio = importe ÷ cantidad del periodo; mínimo y máximo = la fila de facturación (cliente + centro + mes) más barata y más cara. ${verPto ? 'Presupuesto = el de la gerencia / sector / grupo elegidos en esos meses (existe por sector y grupo de material, no por material ni cliente); cumplimiento = venta ÷ presupuesto; «—» = sin presupuesto en el periodo.' : motivoSinPto}`}
             />
           ) : (
             <KpiBand
@@ -280,8 +373,12 @@ export function ComparativoPage() {
                 { etiqueta: `Cant. ${labelA}`, valor: formatNumber(total.a.cant) },
                 { etiqueta: `Cant. ${labelB}`, valor: formatNumber(total.b.cant), sub: <span className={tono(variacionPct(total.a.cant, total.b.cant))}>{pctTxt(variacionPct(total.a.cant, total.b.cant))}</span> },
                 { etiqueta: 'Materiales', valor: formatNumber(resultado.materiales) },
+                ...(ptoTotal ? [
+                  { etiqueta: `Presupuesto ${labelA}`, valor: ptoTotal.a == null ? '—' : formatCurrency(ptoTotal.a), sub: <span className={tonoCumpl(cumplimiento(total.a.imp, ptoTotal.a))}>{pctCumpl(cumplimiento(total.a.imp, ptoTotal.a))} cumpl.</span> },
+                  { etiqueta: `Presupuesto ${labelB}`, valor: ptoTotal.b == null ? '—' : formatCurrency(ptoTotal.b), sub: <span className={tonoCumpl(cumplimiento(total.b.imp, ptoTotal.b))}>{pctCumpl(cumplimiento(total.b.imp, ptoTotal.b))} cumpl.</span> },
+                ] : []),
               ]}
-              pie="Venta = importe facturado del periodo (las devoluciones restan). Precio promedio = importe ÷ cantidad del periodo; mínimo y máximo = la fila de facturación (cliente + centro + mes) más barata y más cara."
+              pie={`Venta = importe facturado del periodo (las devoluciones restan). Precio promedio = importe ÷ cantidad del periodo; mínimo y máximo = la fila de facturación (cliente + centro + mes) más barata y más cara. ${verPto ? 'Presupuesto = el de la gerencia / sector / grupo elegidos en esos meses (existe por sector y grupo de material, no por material ni cliente); cumplimiento = venta ÷ presupuesto; «—» = sin presupuesto en el periodo.' : motivoSinPto}`}
             />
           )}
 
@@ -337,6 +434,19 @@ export function ComparativoPage() {
                       <SortableTableHead sortKey="cantB" activeKey={sortKey} dir={dir} onSort={toggleSort} className="text-right justify-end">Cant. {solo ? '' : labelB}</SortableTableHead>
                       {!solo && <SortableTableHead sortKey="dCantPct" activeKey={sortKey} dir={dir} onSort={toggleSort} className="text-right justify-end">Δ Cant. %</SortableTableHead>}
                       {solo && <SortableTableHead sortKey="share" activeKey={sortKey} dir={dir} onSort={toggleSort} className="text-right justify-end" title="Parte de la venta total del periodo (con los filtros actuales)">% de la venta</SortableTableHead>}
+                      {verPto && !solo && (
+                        <>
+                          <SortableTableHead sortKey="clave" activeKey={null} dir={null} onSort={() => undefined} className="text-right" title="Presupuesto del periodo A para esta fila">Pto. {labelA}</SortableTableHead>
+                          <SortableTableHead sortKey="clave" activeKey={null} dir={null} onSort={() => undefined} className="text-right" title="Presupuesto del periodo B para esta fila">Pto. {labelB}</SortableTableHead>
+                          <SortableTableHead sortKey="clave" activeKey={null} dir={null} onSort={() => undefined} className="text-right" title="Venta B ÷ presupuesto B">Cumpl. {labelB}</SortableTableHead>
+                        </>
+                      )}
+                      {verPto && solo && (
+                        <>
+                          <SortableTableHead sortKey="clave" activeKey={null} dir={null} onSort={() => undefined} className="text-right" title="Presupuesto del periodo para esta fila">Presupuesto</SortableTableHead>
+                          <SortableTableHead sortKey="clave" activeKey={null} dir={null} onSort={() => undefined} className="text-right" title="Venta ÷ presupuesto">Cumpl.</SortableTableHead>
+                        </>
+                      )}
                       {esMaterial && !solo && (
                         <>
                           <SortableTableHead sortKey="promA" activeKey={sortKey} dir={dir} onSort={toggleSort} className="text-right justify-end" title="Importe ÷ cantidad de todo el periodo">Prom. {labelA}</SortableTableHead>
@@ -389,6 +499,17 @@ export function ComparativoPage() {
                             <TableCell className="text-right tabular-nums">{formatNumber(f.b.cant)}</TableCell>
                             {!solo && <TableCell className={cn('text-right tabular-nums', tono(f.dCantPct))}>{pctTxt(f.dCantPct)}</TableCell>}
                             {solo && <TableCell className="text-right tabular-nums text-text-muted">{total.b.imp ? `${((f.b.imp / total.b.imp) * 100).toFixed(1)}%` : '—'}</TableCell>}
+                            {verPto && (() => {
+                              const pt = ptoFilas.get(f.clave);
+                              const cB = cumplimiento(f.b.imp, pt?.b ?? null);
+                              return (
+                                <>
+                                  {!solo && <TableCell className="text-right tabular-nums text-text-muted">{pt?.a == null ? '—' : formatCurrency(pt.a)}</TableCell>}
+                                  <TableCell className="text-right tabular-nums text-text-muted">{pt?.b == null ? '—' : formatCurrency(pt.b)}</TableCell>
+                                  <TableCell className={cn('text-right tabular-nums font-medium', tonoCumpl(cB))}>{pctCumpl(cB)}</TableCell>
+                                </>
+                              );
+                            })()}
                             {esMaterial && !solo && f.precios && (
                               <>
                                 <TableCell className="text-right tabular-nums">{precio(f.precios.a.prom)}</TableCell>
@@ -411,10 +532,10 @@ export function ComparativoPage() {
                               </>
                             )}
                           </TableRow>
-                          {expandido && a.facturacion.rf && (
+                          {expandido && rfVista && (
                             <TableRow className="bg-bg-inset/40 hover:bg-bg-inset/40">
                               <TableCell colSpan={nCols}>
-                                <MesAMes mat={f.clave} rf={a.facturacion.rf} periodo={periodoUnico} minimo={f.precios?.b.mesMin ?? ''} maximo={f.precios?.b.mesMax ?? ''} />
+                                <MesAMes mat={f.clave} rf={rfVista} periodo={periodoUnico} minimo={f.precios?.b.mesMin ?? ''} maximo={f.precios?.b.mesMax ?? ''} />
                               </TableCell>
                             </TableRow>
                           )}

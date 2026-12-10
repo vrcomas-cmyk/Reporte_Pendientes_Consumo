@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { emailLocal } from '@/lib/sesionLocal';
 import { ChevronDown, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +23,9 @@ const CLASE: Record<EstatusOferta, string> = {
 const etiqueta = (e: EstatusOferta) => ESTATUS_OFERTA.find((x) => x.key === e)?.label ?? e;
 
 /** Pestaña «Seguimiento de ofertas»: estatus manual (Ofertado / Aceptado / Aceptado parcial / Rechazado) con historial y alerta de aceptaciones previas. */
-export function SeguimientoOfertas({ onPrepararTraslado }: { onPrepararTraslado: (o: Oferta) => void }) {
+export function SeguimientoOfertas({ onPrepararTraslado, soloMios = false }: { onPrepararTraslado: (o: Oferta) => void; /** «Mis ofertas»: solo las que registró el usuario. */ soloMios?: boolean }) {
+  const [yo, setYo] = useState<string | null>(soloMios ? null : '');
+  useEffect(() => { if (soloMios) void emailLocal('').then((m) => setYo(m.toLowerCase())); }, [soloMios]);
   const a = useAnalytics();
   const ofertas = useConocimientoStore((s) => s.ofertas);
   const cambiar = useConocimientoStore((s) => s.cambiarEstatusOferta);
@@ -31,7 +34,7 @@ export function SeguimientoOfertas({ onPrepararTraslado }: { onPrepararTraslado:
   const [abierta, setAbierta] = useState<number | null>(null);
   const [aceptando, setAceptando] = useState<{ o: Oferta; estatus: 'aceptado' | 'aceptado-parcial' } | null>(null);
 
-  const propias = useMemo(() => ofertas.filter((o) => o.pedido), [ofertas]);
+  const propias = useMemo(() => ofertas.filter((o) => o.estatus && (!soloMios || (yo !== null && (o.creadoPor ?? '').toLowerCase() === yo))), [ofertas, soloMios, yo]);
   const filas = useMemo(() => propias.filter((o) => (!filtro || estatusDeOferta(o) === filtro)
     && (!q || matchesQuery(q, `${o.pedido} ${o.dest} ${o.razonSocial} ${o.material} ${o.materialSolicitado} ${o.ejecutivo} ${o.zona} ${o.lote ?? ''}`))), [propias, filtro, q]);
   const porMover = useMemo(() => pedidosPorMoverA1032(propias, a.boSeg.map((i) => i.bo)), [propias, a.boSeg]);
@@ -49,7 +52,7 @@ export function SeguimientoOfertas({ onPrepararTraslado }: { onPrepararTraslado:
     <div className="flex flex-col gap-3 pt-3">
       {porMover.length > 0 && (
         <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
-          {porMover.length} oferta(s) de corta caducidad aceptadas siguen con el pedido fuera del almacén 1032 ({[...new Set(porMover.map((o) => o.pedido))].slice(0, 6).join(', ')}): cámbialo en la siguiente actualización de Seg. de pedidos.
+          {porMover.length} oferta(s) de corta caducidad aceptadas siguen con el pedido fuera del almacén 1032 ({[...new Set(porMover.map((o) => o.estatus))].slice(0, 6).join(', ')}): cámbialo en la siguiente actualización de Seg. de pedidos.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

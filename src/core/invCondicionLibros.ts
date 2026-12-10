@@ -1,3 +1,4 @@
+import { condicionDeLote } from './precioAutorizado';
 // ---------------------------------------------------------------------------
 // invCondicionLibros.ts · Módulo "Inv con Condición" armado desde el libro Inv_Condicion de Google Sheets (hojas
 // Corta caducidad, Revision, Sustituto y PNC) y Disponibilidad. Puro: sin React, sin red, sin disco. Solo
@@ -14,7 +15,9 @@
 // Los lotes con Libre = 0 pero Bloqueado ≥ 1 no se descartan (`lotesBloqueados`) para mostrarlos después como
 // opción en el detalle de Inventario · Disponibilidad.
 // ---------------------------------------------------------------------------
-import { ALMACEN_CORTA_CADUCIDAD, libreReal, MESES_MAX_CORTA_CADUCIDAD, vigenciaCorta } from './inventoryRules';
+import { libreReal, vigenciaCorta } from './inventoryRules';
+import { esAlmacenCc } from './reglaCortaCaducidad';
+import { fechaDeCaducidad } from './precioAutorizado';
 import { claveMaterial, formatearFecha, indiceColumna, normalizarEncabezado, detectarOrdenFechas, numero, parsearFechaSheet, type HojaIndexada } from './pedidos';
 import { CENTERS, type InvConsolidadoRow, type InvDetalleRow } from './types';
 import { fechaLocalDeIso, type BuscarAjuste } from './ajusteCaducidad';
@@ -66,13 +69,20 @@ export interface LoteCondicion {
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoDe = (f: Date | null): string | null => (f ? `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}` : null);
 
+/** ¿El lote ya venció (menos de 0 meses de vigencia)? El que vence hoy aún no. Sin fecha, manda la columna «Meses» de la hoja. */
+export function loteVencido(l: { fecha: Date | null; meses?: number | null }, hoy: Date = new Date()): boolean {
+  if (l.fecha === null) return l.meses != null && l.meses < 0;
+  return l.fecha.getTime() < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+}
+
 /** Regla de corta caducidad por LOTE: Libre utilización ≥ 1 y (almacén 1032 y/o vigencia ≤ 12 meses calendario,
  * igual que `_filtrar_corta_caducidad` del sugeridor). Un lote en 1030 con <12 m lo es; uno en 1032 con 30 m también. */
 export function clasificarLote(l: { libre: number; almacen: string; fecha: Date | null; meses?: number | null }, hoy: Date = new Date()): MotivoLote | null {
-  if (l.libre < 1) return null;
-  // Vigencia < 365 días desde hoy. Solo si el lote no trae fecha se recurre a la columna «Meses» de la hoja (0 = sin fecha).
-  const porVigencia = l.fecha !== null ? vigenciaCorta(l.fecha, hoy) : l.meses != null && l.meses < MESES_MAX_CORTA_CADUCIDAD;
-  const porAlmacen = l.almacen === ALMACEN_CORTA_CADUCIDAD;
+  // Lo vencido no se ofrece ni se muestra, tampoco si está en el 1032.
+  if (l.libre < 1 || loteVencido(l, hoy)) return null;
+  // Vigencia < 365 días desde hoy. Sin fecha (vacía, NA o similar) no hay vigencia que evaluar: solo cuenta el almacén 1032.
+  const porVigencia = vigenciaCorta(l.fecha, hoy);
+  const porAlmacen = esAlmacenCc(l.almacen);
   if (porVigencia && porAlmacen) return 'AMBOS';
   if (porVigencia) return 'VIGENCIA';
   return porAlmacen ? 'ALMACEN_1032' : null;
@@ -115,6 +125,20 @@ export function parsearLotes(h: HojaIndexada, hoy: Date = new Date(), ajuste?: B
     return [lote];
   });
 }
+
+/** Un lote de la hoja Corta caducidad tal cual viene (sea o no corta caducidad), con la forma de `InvDetalleRow` y su clasificación. */
+export type LoteHoja = InvDetalleRow & { motivo: MotivoLote | null; transito: number; bloqueado: number };
+
+/** TODOS los lotes de la hoja "Corta caducidad", para consultarlos y descargarlos; `cantidadDisp` = Libre utilización. */
+export function lotesDeHoja(lotes: LoteCondicion[]): LoteHoja[] {
+  return lotes.map((l) => ({ material: l.material, textoBreve: l.textoBreve, centro: l.centro, almacen: l.almacen, lote: l.lote, fechaCaducidad: l.fechaCaducidad, cantidadDisp: l.libre, motivo: l.motivo, transito: l.transito, bloqueado: l.bloqueado, ...(l.caducidadAjustada ? { caducidadAjustada: true, caducidadSistema: l.caducidadSistema ?? null } : {}) }));
+}
+
+/** El centro 1031 (hub de distribución) va SIEMPRE en las descargas, aunque se acote a otros centros. */
+export const CENTRO_SIEMPRE = '1031';
+
+/** ¿El lote entra en una descarga acotada a `centros` (vacío = todos)? */
+export const loteEnCentros = (centroLote: string, centros: readonly string[]): boolean => centroLote === CENTRO_SIEMPRE || !centros.length || centros.includes(centroLote);
 
 /** Lotes sin inventario libre pero bloqueados (Bloqueado ≥ 1): no son corta caducidad, pero se conservan para
  * mostrarlos más adelante como opción en el detalle de Inventario · Disponibilidad. */
@@ -214,7 +238,7 @@ function armarFila(
 export interface EstadosRevision { estados: string[]; libreGeneral: number }
 
 /** Una fila por material × condición con el inventario por centro; ver el encabezado del archivo. */
-export function filasInvCondicion(hojas: HojaIndexada[], o: OpcionesFilas = {}): { filas: InvConsolidadoRow[]; lotes: LoteCondicion[]; detalle: Record<string, DetalleLotesCondicion>; sustituciones: Sustitucion[]; invRevision: Record<string, InvAlmacenCentro[]>; estadosRevision: Map<string, EstadosRevision> } {
+export function filasInvCondicion(hojas: HojaIndexada[], o: OpcionesFilas = {}): { filas: InvConsolidadoRow[]; lotes: LoteCondicion[]; detalle: Record<string, DetalleLotesCondicion>; sustituciones: Sustitucion[]; invRevision: Record<string, InvAlmacenCentro[]>; estadosRevision: Map<string, EstadosRevision>; caducados: LoteCondicion[] } {
   const hoy = o.hoy ?? new Date();
   const hoja = (nombre: string) => hojas.find((h) => h.libro === 'condicion' && h.hoja === nombre);
   const dispo = hojas.find((h) => h.libro === 'disponibilidad');
@@ -228,7 +252,12 @@ export function filasInvCondicion(hojas: HojaIndexada[], o: OpcionesFilas = {}):
 
   // --- Corta caducidad: lotes clasificados, inventario = suma de Libre utilización por centro -----------------
   const hojaLotes = hoja('Corta caducidad');
-  const lotes = hojaLotes ? parsearLotes(hojaLotes, hoy, o.ajusteCaducidad) : [];
+  const leidos = hojaLotes ? parsearLotes(hojaLotes, hoy, o.ajusteCaducidad) : [];
+  // Lo CADUCADO (con fecha ya pasada; sin fecha no lo es) no cuenta en ningún inventario ni lista: sale aparte para bloquearlo o cancelarlo en SAP.
+  const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+  const esCaducado = (l: LoteCondicion) => !!l.fecha && l.fecha.getTime() < inicioHoy;
+  const caducados = leidos.filter((l) => esCaducado(l) && l.libre + l.transito + l.bloqueado > 0);
+  const lotes = leidos.filter((l) => !esCaducado(l));
   const porMaterial = new Map<string, LoteCondicion[]>();
   for (const l of lotes) if (l.motivo) porMaterial.set(l.material, [...(porMaterial.get(l.material) ?? []), l]);
   for (const [material, ls] of porMaterial) {
@@ -320,10 +349,25 @@ export function filasInvCondicion(hojas: HojaIndexada[], o: OpcionesFilas = {}):
         return [{ material, centro: claveMaterial(f[iCentro]), celdas }];
       }),
     };
+    // PNC ya caducado: no se muestra ni se ofrece; pasa al aviso para bloquearlo o cancelarlo en SAP.
+    {
+      const nombres = detalle[CONDICION_PNC]!.columnas;
+      const ix = (c: string) => nombres.indexOf(c);
+      const [iC, iQ, iL, iA, iT] = ['Caducidad', 'Cantidad', 'Lote', 'Almacén', 'Texto breve de material'].map(ix);
+      const vence = (celdas: string[]) => { const d = iC >= 0 ? fechaDeCaducidad(isoDeDmy(celdas[iC] ?? '')) : null; return d && d.getTime() < inicioHoy ? d : null; };
+      const vigentesPnc: typeof detalle[typeof CONDICION_PNC]['filas'] = [];
+      for (const f of detalle[CONDICION_PNC]!.filas) {
+        const d = vence(f.celdas);
+        if (!d) { vigentesPnc.push(f); continue; }
+        const libre = iQ >= 0 ? numero(f.celdas[iQ] ?? '') : 0;
+        if (libre > 0) caducados.push({ material: f.material, textoBreve: iT >= 0 ? (f.celdas[iT] ?? '') : '', centro: f.centro, almacen: iA >= 0 ? (f.celdas[iA] ?? '') : '', lote: iL >= 0 ? (f.celdas[iL] ?? '') : '', fechaCaducidad: isoDeDmy(f.celdas[iC] ?? '') || null, fecha: d, libre, transito: 0, bloqueado: 0, motivo: null });
+      }
+      detalle[CONDICION_PNC]!.filas = vigentesPnc;
+    }
   }
 
   filas.sort((a, b) => a.condicion.localeCompare(b.condicion, 'es') || a.material.localeCompare(b.material, 'es', { numeric: true }));
-  return { filas, lotes, detalle, sustituciones, invRevision, estadosRevision };
+  return { filas, lotes, detalle, sustituciones, invRevision, estadosRevision, caducados };
 }
 
 /** Relación 1:1 de la hoja Sustituto; el inventario es el del SUSTITUTO (Libre real 1030+1031+1060). */
@@ -579,4 +623,21 @@ export function condicionesDeMaterial(
   }
   const rango = (c: string) => { const i = ORDEN_CONDICION.indexOf(c); return i === -1 ? (c === 'Sustituto' ? 99 : 50) : i; };
   return out.sort((a, b) => rango(a.condicion) - rango(b.condicion) || a.centro.localeCompare(b.centro) || a.almacen.localeCompare(b.almacen) || a.lote.localeCompare(b.lote));
+}
+
+/** Materiales cuyo PNC es TODO de corta caducidad (cada lote con existencia vence en ≤ 12 meses): su fila se valúa como «CC + PNC», igual que sus lotes. */
+export function materialesPncCorto(detalle: DetalleLotesCondicion | undefined, hoy: Date = new Date()): Set<string> {
+  const out = new Set<string>();
+  if (!detalle) return out;
+  const iCad = detalle.columnas.indexOf('Caducidad');
+  const iCant = detalle.columnas.indexOf('Cantidad');
+  if (iCad === -1) return out;
+  const largos = new Set<string>();
+  for (const f of detalle.filas) {
+    if (iCant !== -1 && !(numero(f.celdas[iCant]) > 0)) continue;
+    if (condicionDeLote('PNC', f.celdas[iCad], hoy) === 'PNC') largos.add(f.material);
+    else out.add(f.material);
+  }
+  for (const m of largos) out.delete(m);
+  return out;
 }

@@ -201,7 +201,10 @@ export function ResumenSinContexto({ list, a, lblCentro, coberturaFiltro, onCobe
           <Card className="p-4">
             <h3 className="mb-2 text-sm font-semibold">Facturación mensual de los materiales visibles</h3>
             {a.rf
-              ? <EvolChart serie={serieFiltro} height={220} filtroPeriodo />
+              ? <>
+                  <EvolChart serie={serieFiltro} height={220} filtroPeriodo selectorMetricas />
+                  <p className="mt-1 text-[11px] text-text-faint">Suma de todos los centros. Presupuesto: no se muestra porque solo existe por sector / grupo de material, no por material.</p>
+                </>
               : <p className="text-sm text-text-muted">Sin Resumen_Fac cargado: sincroniza los reportes desde Carga para ligar inventario con demanda.</p>}
           </Card>
         </TabsContent>

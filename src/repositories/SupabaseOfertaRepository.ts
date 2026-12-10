@@ -87,6 +87,12 @@ export class SupabaseOfertaRepository implements OfertaRepository {
     return id;
   }
 
+  async deleteOferta(id: number): Promise<void> {
+    const { error } = await supabase.from('degasa_ofertas').delete().eq('local_id', id);
+    if (error) throw error;
+    await db.ofertas.delete(id);
+  }
+
   async updateOferta(id: number, patch: Partial<Oferta>): Promise<void> {
     const payload: Record<string, unknown> = {};
     if (patch.resultado !== undefined) payload.resultado = patch.resultado;

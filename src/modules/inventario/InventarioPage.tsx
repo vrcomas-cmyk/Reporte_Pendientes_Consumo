@@ -1,6 +1,9 @@
+import { AvisoCaducados } from '@/modules/analytics/AvisoCaducados';
+import { CENTRO_SIEMPRE, loteEnCentros } from '@/core/invCondicionLibros';
 import { Select } from '@/components/ui/select';
+import { OPCIONES_OP_MESES, pasaFiltroMeses, type OpMeses } from '@/core/filtroMeses';
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Lock, LockOpen, AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, Maximize2 } from 'lucide-react';
+import { Download, Search, Lock, LockOpen, AlertTriangle, ArrowLeftRight, ChevronDown, ChevronRight, Maximize2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -20,7 +23,7 @@ import { EditarCaducidad } from '@/modules/analytics/ui/EditarCaducidad';
 import { esCondicionCortaCaducidad } from '@/core/inventoryRules';
 import { pendSegunAmbito, transitoPorCondicion, esLentoPorCondicion, type AmbitoPend } from '@/core/resumenSin';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { ReportPage, PageHeader, ExportButton, KpiBand, ResumenColapsable, FilterBar, FilterSelect, SegmentedControl, CellLegend, ALTURA_TABLA, SIN_DATOS } from '@/components/layout/report';
+import { ReportPage, PageHeader, ExportButton, KpiBand, ResumenColapsable, FilterBar, FilterSelect, SegmentedControl, CellLegend, ALTURA_TABLA, SIN_DATOS, PasosAyuda, PASOS_TABLA } from '@/components/layout/report';
 import { useRssFuenteStore } from '@/store/rssFuenteStore';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useDataStore } from '@/store/dataStore';
@@ -150,12 +153,12 @@ function HistorialConsumo({ propio, sust, ambito }: { propio: ValoresMaterial; s
   );
 }
 
-/** Filtro por meses restantes a la caducidad: todos, mayor que, menor que o un periodo (entre X y Y), con atajos de periodos comunes. */
+/** Filtro por meses restantes a la caducidad (ver core/filtroMeses.ts): igual, menor, menor o igual, mayor, mayor o igual o entre, con atajos de periodos comunes. */
 function MesesRestantesFiltro({ op, desde, hasta, onOp, onDesde, onHasta }: {
-  op: '' | 'gt' | 'lt' | 'between';
+  op: OpMeses;
   desde: number;
   hasta: number;
-  onOp: (v: '' | 'gt' | 'lt' | 'between') => void;
+  onOp: (v: OpMeses) => void;
   onDesde: (v: number) => void;
   onHasta: (v: number) => void;
 }) {
@@ -168,11 +171,8 @@ function MesesRestantesFiltro({ op, desde, hasta, onOp, onDesde, onHasta }: {
   ];
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Select value={op} onChange={(e) => onOp(e.target.value as '' | 'gt' | 'lt' | 'between')} className="h-8 w-auto text-xs" aria-label="Tipo de filtro de meses restantes">
-        <option value="">Todos</option>
-        <option value="lt">Menor que</option>
-        <option value="gt">Mayor que</option>
-        <option value="between">Entre</option>
+      <Select value={op} onChange={(e) => onOp(e.target.value as OpMeses)} className="h-8 w-auto text-xs" aria-label="Tipo de filtro de meses restantes" title="Meses hasta la caducidad del lote (días ÷ 30.44). «Igual a N» = le quedan N meses completos; «Entre» incluye los extremos; un lote sin fecha no pasa ningún filtro.">
+        {OPCIONES_OP_MESES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </Select>
       {op === 'between' ? <>{campo(desde, onDesde, 'Desde (meses)')}<span className="text-[11px] text-text-faint">y</span>{campo(hasta, onHasta, 'Hasta (meses)')}</> : op ? campo(desde, onDesde, 'Meses') : null}
       {op && <span className="text-[11px] text-text-faint">meses</span>}
@@ -245,6 +245,10 @@ interface InventarioPageProps {
    * caducidad por lote, Revision con sus Status, Sustituto, PNC) y Disponibilidad. Por defecto, el reporte diario. */
   modo?: 'rep' | 'libros';
 }
+
+/** Marca en pantalla de un lote de la hoja que no es de corta caducidad; esos lotes no se descargan. */
+const NO_CORTA = 'No es corta caducidad';
+const VENCIDO = 'Vencido';
 
 export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
   const bootstrapped = useDataStore((s) => s.bootstrapped);
@@ -362,13 +366,18 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
   const [vista, setVista] = usePersistedState<'material' | 'lote'>(`${ns}.vista`, 'material');
   const [soloCand, setSoloCand] = usePersistedState(`${ns}.soloCand`, false);
   // Filtros propios de la vista Por lote (independientes de «Lotes por vencer»): por omisión, TODOS los lotes, también los sin disponible.
-  const [loteOp, setLoteOp] = usePersistedState<'' | 'gt' | 'lt' | 'between'>(`${ns}.loteOp`, '');
+  const [loteOp, setLoteOp] = usePersistedState<OpMeses>(`${ns}.loteOp`, '');
+  // Vista Por lote agrupada: una fila por material que se despliega a sus lotes.
+  const [agruparLotes, setAgruparLotes] = usePersistedState(`${ns}.agruparLotes`, false);
+  const [matsAbiertos, setMatsAbiertos] = useState<Set<string>>(new Set());
   const [expCond, setExpCond] = usePersistedState<string[]>(`${ns}.expCond`, []);
   const [expCentros, setExpCentros] = usePersistedState<string[]>(`${ns}.expCentros`, []);
   const [mesesMaxCC, setMesesMaxCC] =usePersistedState(`${ns}.mesesMaxCC`, 0);
   const [loteMeses, setLoteMeses] =usePersistedState(`${ns}.loteMeses`, 3);
   const [loteMesesHasta, setLoteMesesHasta] = usePersistedState(`${ns}.loteMesesHasta`, 12);
   const [ocultarSinDisp, setOcultarSinDisp] = usePersistedState(`${ns}.loteOcultarSinDisp`, false);
+  // Ver TODOS los lotes de la hoja Corta caducidad, también los que no lo son.
+  const [verTodosLotes, setVerTodosLotes] = usePersistedState(`${ns}.loteVerTodos`, false);
 
   const lotesPorVencer = useMemo(() => {
     const now = new Date(); now.setHours(0, 0, 0, 0);
@@ -437,12 +446,12 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
   /** Condiciones individuales para elegir al descargar: las concatenadas («Liz/Lento mov») se separan. */
   const condsSueltas = useMemo(() => [...new Set(conds.flatMap((c) => c.split('/').map((x) => x.trim()).filter(Boolean)))].sort(), [conds]);
 
-  const filtered = useMemo(() => {
+  /** Todos los filtros de renglón menos el de centro (la descarga lo aplica aparte para no perder el 1031). */
+  const filteredSinCentro = useMemo(() => {
     return rows.filter((r) => {
       if (cond && norm(r.condicion) !== cond) return false;
       if (sector && (a.enrich.matSector(r.material) || r.sector) !== sector) return false;
       if (gerente && !a.enrich.sectorDeGerente(a.enrich.matSector(r.material) || r.sector, gerente)) return false;
-      if (centro && !(invCond(r, centro) > 0)) return false;
       if (!passesFilters(r, filterCols, quick)) return false;
       if (qd && !matchesQuery(qd, `${r.material} ${r.textoBreve}`)) return false;
       if (!isAdmin && hidden.has(rowKey(r.material, r.condicion))) return false;
@@ -452,7 +461,11 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, qd, cond, sector, gerente, centro, a.enrich, isAdmin, hidden, filterCols, quick, pasteCodes, pendFiltro, invFiltro, ambitoPend, rss]);
+  }, [rows, qd, cond, sector, gerente, a.enrich, isAdmin, hidden, filterCols, quick, pasteCodes, pendFiltro, invFiltro, ambitoPend, rss]);
+  const filtered = useMemo(
+    () => (centro ? filteredSinCentro.filter((r) => invCond(r, centro) > 0) : filteredSinCentro),
+    [filteredSinCentro, centro],
+  );
 
   const kpis = useMemo(() => {
     const mats = new Set(filtered.map((r) => norm(r.material)));
@@ -515,9 +528,9 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
   // Vista "Por lote": un renglón por lote (con caducidad) de los materiales que pasan los filtros, con el pendiente general
   // y el consumo del material al lado para detectar candidatos a ofertar.
   const idxSust = useMemo(() => (libros ? indiceSustitutos(a.sustitucionesLibros) : new Map<string, RelSustituto[]>()), [libros, a.sustitucionesLibros]);
-  const { filas: filasLote, sinRenglon: lotesSinRenglon } = useMemo(() => {
+  const { filas: filasLote, sinRenglon: lotesSinRenglon, sinFecha: lotesSinFecha } = useMemo(() => {
     // Solo se arma en la vista «Por lote»: es el cálculo más pesado de la página y no hace falta para la tabla por material.
-    if (vista !== 'lote') return { filas: [] as LoteFila[], sinRenglon: 0 };
+    if (vista !== 'lote') return { filas: [] as LoteFila[], sinRenglon: 0, sinFecha: 0 };
     const condPorMat = new Map<string, Set<string>>();
     for (const r of filtered) {
       const k = norm(r.material);
@@ -527,13 +540,15 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     const out: LoteFila[] = [];
     let sinRenglon = 0;
+    let sinFecha = 0;
     // Con los filtros de renglón apagados, un lote cuyo material no tiene renglón (todos sus lotes están en cero/bloqueados) también se muestra.
     const sinFiltrosDeRenglon = !cond && !sector && !gerente && !quick.length && !pendFiltro && !invFiltro;
-    const base = libros && !ocultarSinDisp ? [...lotes, ...a.lotesSinLibreLibros] : lotes;
+    const todos = libros && verTodosLotes;
+    const base: (InvDetalleRow & { motivo?: string | null })[] = todos ? a.lotesTodosLibros : libros && !ocultarSinDisp ? [...lotes, ...a.lotesSinLibreLibros] : lotes;
     for (const l of base) {
       const k = norm(l.material);
       if (!condPorMat.has(k)) {
-        const pasa = sinFiltrosDeRenglon && l.cantidadDisp <= 0 && matchesCodes(pasteCodes, l.material) && (!qd || matchesQuery(qd, `${l.material} ${l.textoBreve}`));
+        const pasa = sinFiltrosDeRenglon && (todos || l.cantidadDisp <= 0) && matchesCodes(pasteCodes, l.material) && (!qd || matchesQuery(qd, `${l.material} ${l.textoBreve}`));
         if (!pasa) { sinRenglon++; continue; }
       }
       if (ocultarSinDisp && !(l.cantidadDisp > 0)) continue;
@@ -543,12 +558,8 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
         const d = new Date(l.fechaCaducidad);
         if (!Number.isNaN(d.getTime())) { d.setHours(0, 0, 0, 0); dias = Math.round((d.getTime() - hoy.getTime()) / 86400000); }
       }
-      if (loteOp && dias !== null) {
-        const m = dias / DIAS_MES;
-        if (loteOp === 'gt' && !(m > loteMeses)) continue;
-        if (loteOp === 'lt' && !(m < loteMeses)) continue;
-        if (loteOp === 'between' && !(m >= Math.min(loteMeses, loteMesesHasta) && m <= Math.max(loteMeses, loteMesesHasta))) continue;
-      } else if (loteOp && dias === null) continue;
+      if (loteOp && dias === null) { sinFecha++; continue; }
+      if (!pasaFiltroMeses(dias === null ? null : dias / DIAS_MES, loteOp, loteMeses, loteMesesHasta)) continue;
       const v = valoresConSustitutos(l.material, norm(l.centro), idxSust.get(l.material) ?? [], {
         pendDe: (mk, c) => {
           const mo = rss?.mats.get(mk);
@@ -561,16 +572,17 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
       // «Candidato» también cuando el consumo o el pendiente está en el sustituto.
       const candidato = pendGeneral > 0 || consumo > 0 || v.sust.pendGeneral > 0 || v.sust.consumo > 0;
       if (soloCand && !candidato) continue;
-      out.push({ ...l, condicion: [...(condPorMat.get(k) ?? [])].join(', ') || (l.cantidadDisp > 0 ? '' : 'Corta caducidad (sin libre)'), dias, pendGeneral, pendCentro, consumo, consumoCentro, sustitutos: idxSust.get(l.material) ?? [], propio: v.propio, sust: v.sust, candidato });
+      out.push({ ...l, condicion: todos && !l.motivo ? (dias !== null && dias < 0 ? VENCIDO : NO_CORTA) : [...(condPorMat.get(k) ?? [])].join(', ') || (l.cantidadDisp > 0 ? '' : 'Corta caducidad (sin libre)'), dias, pendGeneral, pendCentro, consumo, consumoCentro, sustitutos: idxSust.get(l.material) ?? [], propio: v.propio, sust: v.sust, candidato });
     }
-    return { filas: out, sinRenglon };
-  }, [vista, filtered, lotes, a.lotesSinLibreLibros, libros, centro, rss, consumoPorMaterial, idxSust, loteOp, loteMeses, loteMesesHasta, soloCand, ocultarSinDisp, cond, sector, gerente, quick, pendFiltro, invFiltro, pasteCodes, qd]);
+    return { filas: out, sinRenglon, sinFecha };
+  }, [vista, filtered, lotes, a.lotesSinLibreLibros, a.lotesTodosLibros, verTodosLotes, libros, centro, rss, consumoPorMaterial, idxSust, loteOp, loteMeses, loteMesesHasta, soloCand, ocultarSinDisp, cond, sector, gerente, quick, pendFiltro, invFiltro, pasteCodes, qd]);
   const accLote = useMemo(() => ({
     material: (l: LoteFila) => l.material,
     condicion: (l: LoteFila) => l.condicion,
     centro: (l: LoteFila) => l.centro,
     lote: (l: LoteFila) => l.lote,
     disp: (l: LoteFila) => l.cantidadDisp,
+    impDisp: (l: LoteFila) => l.cantidadDisp * a.enrich.matCosto(l.material),
     dias: (l: LoteFila) => l.dias ?? 99999,
     pendGeneral: (l: LoteFila) => l.pendGeneral,
     pendCentro: (l: LoteFila) => l.pendCentro,
@@ -588,7 +600,21 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
   ], []);
   const filasLoteVista = useMemo(() => (quickLote.length ? filasLote.filter((l) => passesFilters(l, filterColsLote, quickLote)) : filasLote), [filasLote, filterColsLote, quickLote]);
   const lotesSort = useSort(filasLoteVista, accLote);
-  const lotesVirt = useRowVirtualizer(lotesSort.sorted.length);
+  // Agrupado: una fila por material (en el orden del primer lote según el orden elegido) y, si está abierto, sus lotes debajo.
+  type ItemLote = { tipo: 'mat'; material: string; lotes: LoteFila[] } | { tipo: 'lote'; l: LoteFila; anidado: boolean };
+  const itemsLote = useMemo<ItemLote[]>(() => {
+    if (!agruparLotes) return lotesSort.sorted.map((l) => ({ tipo: 'lote', l, anidado: false }));
+    const porMat = new Map<string, LoteFila[]>();
+    for (const l of lotesSort.sorted) { const arr = porMat.get(l.material); if (arr) arr.push(l); else porMat.set(l.material, [l]); }
+    const out: ItemLote[] = [];
+    porMat.forEach((ls, material) => {
+      out.push({ tipo: 'mat', material, lotes: ls });
+      if (matsAbiertos.has(material)) for (const l of ls) out.push({ tipo: 'lote', l, anidado: true });
+    });
+    return out;
+  }, [agruparLotes, lotesSort.sorted, matsAbiertos]);
+  const alternarMat = (m: string) => setMatsAbiertos((prev) => { const n = new Set(prev); if (n.has(m)) n.delete(m); else n.add(m); return n; });
+  const lotesVirt = useRowVirtualizer(itemsLote.length);
   // Abre el panel de candidatos del lote; `lista` = los lotes en el orden de la tabla, para recorrerlos con ←/→.
   const abrirCandidatos = (l: LoteFila) => open({
     type: 'loteCandidatos', material: l.material, lote: l.lote, centro: l.centro, almacen: l.almacen,
@@ -628,8 +654,11 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
     const centrosX = expCentros.filter((c) => (CENTERS as readonly string[]).includes(c));
     // Tipado como lista de texto: la unión «arreglo filtrado | tupla CENTERS» hace que `reduce` pierda el tipo numérico.
     const centrosCols: readonly string[] = centrosX.length ? CENTERS.filter((c) => centrosX.includes(c)) : CENTERS;
-    const invSumaX = (r: (typeof rows)[number]): number => (centrosX.length ? centrosCols.reduce((s: number, c) => s + invCond(r, c), 0) : invSumaCond(r));
-    const filteredX = filtered.filter((r) => (!condsX.length || partesCond(r.condicion).some((x) => condsX.includes(x))) && (!centrosX.length || invSumaX(r) > 0));
+    const inv1031 = (r: (typeof rows)[number]): number => (r.disponible31_30 || 0) + (r.disponible31_32 || 0);
+    // El 1031 entra siempre en la descarga, aunque se acote a otros centros.
+    const invSumaX = (r: (typeof rows)[number]): number => (centrosX.length ? centrosCols.reduce((s: number, c) => s + invCond(r, c), 0) + inv1031(r) : invSumaCond(r));
+    const base = centro ? filteredSinCentro.filter((r) => invCond(r, centro) > 0 || inv1031(r) > 0) : filteredSinCentro;
+    const filteredX = base.filter((r) => (!condsX.length || partesCond(r.condicion).some((x) => condsX.includes(x))) && (!centrosX.length || invSumaX(r) > 0));
     const rowsX = filteredX.map((r) => {
       const o: Record<string, unknown> = {
         Material: r.material, Descripción: r.textoBreve, Condición: condsX.length ? partesCond(r.condicion).filter((x) => condsX.includes(x)).join('/') : r.condicion, ...(libros ? { 'Detalle condición': r.detalle ?? '' } : {}),
@@ -658,12 +687,19 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
     };
     const lotesX = buildLotesSheet(
       lotes,
-      (l) => lotesPorCondicion && mats.has(norm(l.material)) && (!centro || norm(l.centro) === centro) && (!centrosX.length || centrosX.includes(l.centro)) && (!libros || !(mesesMaxCC > 0) || !((mesesLote(l) ?? 0) > mesesMaxCC)),
+      (l) => {
+        const c = norm(l.centro);
+        const es1031 = c === CENTRO_SIEMPRE;
+        if (!mats.has(norm(l.material)) || (!lotesPorCondicion && !es1031)) return false;
+        if (!loteEnCentros(c, centro ? [centro] : []) || !loteEnCentros(c, centrosX)) return false;
+        // El límite de meses no deja fuera los lotes del 1031 · 1032.
+        return (es1031 && l.almacen === '1032') || !libros || !(mesesMaxCC > 0) || !((mesesLote(l) ?? 0) > mesesMaxCC);
+      },
       libros ? (l) => a.preciosAutorizados.precio(l.material, 'Corta caducidad') ?? 0 : undefined,
     );
-    const lotesCand = lotesSort.sorted.map((l) => ({
+    const lotesCand = lotesSort.sorted.filter((l) => l.condicion !== NO_CORTA && l.condicion !== VENCIDO).map((l) => ({
       Material: l.material, Descripción: l.textoBreve, Condición: l.condicion, Centro: l.centro, Almacén: l.almacen, Lote: l.lote,
-      Disponible: l.cantidadDisp, Caducidad: formatFechaCaducidad(l.fechaCaducidad), 'Meses a caducidad': l.dias === null ? '' : Math.round((l.dias / DIAS_MES) * 10) / 10,
+      Disponible: l.cantidadDisp, Caducidad: formatFechaCaducidad(l.fechaCaducidad), 'Meses a caducidad': l.dias === null ? 'NA' : Math.round((l.dias / DIAS_MES) * 10) / 10,
       'Pend. general': l.pendGeneral, 'Pend. centro': l.pendCentro, 'Consumo general': l.consumo, 'Consumo centro': l.consumoCentro, Sustitutos: l.sustitutos.map((x) => x.material).join(', '),
       'Prom. mensual general': l.propio.promGeneral, 'Últ. facturación general': l.propio.ultGeneral, 'Prom. mensual centro': l.propio.promCentro, 'Últ. facturación centro': l.propio.ultCentro,
       'Prom. mensual general sustituto': l.sust.promGeneral, 'Últ. facturación general sustituto': l.sust.ultGeneral, 'Prom. mensual centro sustituto': l.sust.promCentro, 'Últ. facturación centro sustituto': l.sust.ultCentro,
@@ -683,26 +719,12 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
         subtitle={`${formatNumber(filtered.length)} renglones · clic en material = detalle del material · clic en cantidad de un centro = detalle de ese centro`}
         actions={(
           <>
-            <SegmentedControl
-              ariaLabel="Vista de la tabla"
-              value={vista}
-              onChange={setVista}
-              options={[
-                { value: 'material', label: 'Por material', title: 'Un renglón por material × condición, con el inventario por centro.' },
-                { value: 'lote', label: 'Por lote', title: 'Un renglón por lote con su caducidad, el pendiente general y el consumo del material (candidatos a ofertar).' },
-              ]}
-            />
-            <SegmentedControl
-              ariaLabel="Alcance del pendiente"
-              value={ambitoPend}
-              onChange={setAmbitoPend}
-              options={[
-                { value: 'condicion', label: 'Pend. por condición', title: 'Solo los almacenes que aplican a la condición: 1032 en corta caducidad; 1030+1031+1060 en las demás.' },
-                { value: 'centro', label: 'Pend. todo el centro', title: 'Todo el pendiente del material en el centro, sin importar el almacén.' },
-              ]}
-            />
-            <ColumnVisibilityControl columns={columnDefs} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
-            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm"><Download className="mr-1 size-3.5" />Exportar…</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex w-64 flex-col items-stretch gap-2">
+                <p className="text-xs text-text-muted">Elige qué se descarga (sin marcar = todo)</p>
             {([
               { k: 'cond', titulo: 'Condiciones', sel: expCond, set: setExpCond, opts: condsSueltas },
               { k: 'centros', titulo: 'Centros', sel: expCentros, set: setExpCentros, opts: [...CENTERS] as string[] },
@@ -734,9 +756,12 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
               </label>
             )}
             <ExportButton onClick={exportar} />
+              </PopoverContent>
+            </Popover>
           </>
         )}
       />
+      <AvisoCaducados />
 
       {/* Banda arriba (lo principal) y, debajo, el top de importe */}
       <ResumenColapsable storageKey={`${libros ? 'invcond-libros' : 'invcond'}.resumen.oculto`} linea={<>Inventario {formatCurrency(kpis.imp)} · {formatNumber(kpis.mats)} materiales · {formatNumber(kpis.stock)} u.</>}>
@@ -807,29 +832,57 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
         onClear={clearFilters}
         zoom={<ZoomControl level={zoom.level} setLevel={zoom.setLevel} />}
         chips={pasteCodes.length > 0 ? <PasteCodesChip value={pasteCodes} onChange={setPasteCodes} label="material" /> : undefined}
-        columnFilters={(
+        columnFilters={<ColumnFilterBar columns={filterCols} rows={rows} active={quick} onChange={setQuick} />}
+        vista={(
+            <SegmentedControl
+              ariaLabel="Vista de la tabla"
+              value={vista}
+              onChange={setVista}
+              options={[
+                { value: 'material', label: 'Por material', title: 'Un renglón por material × condición, con el inventario por centro.' },
+                { value: 'lote', label: 'Por lote', title: 'Un renglón por lote con su caducidad, el pendiente general y el consumo del material (candidatos a ofertar).' },
+              ]}
+            />
+        )}
+        tools={(
           <>
-            <ColumnFilterBar columns={filterCols} rows={rows} active={quick} onChange={setQuick} />
-            <CellLegend>Debajo de cada celda: <span className="text-danger">Pend</span> pendiente ({ambitoPend === 'centro' ? 'todo el centro' : 'por condición'}) · <span className="text-success">+N</span> tránsito · <AlertTriangle className="inline size-3 text-warning" /> lento (≥6m sin consumo)</CellLegend>
+            <ColumnVisibilityControl columns={columnDefs} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
+            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
           </>
         )}
+        opciones={(
+          <>
+            <SegmentedControl
+              ariaLabel="Alcance del pendiente"
+              value={ambitoPend}
+              onChange={setAmbitoPend}
+              options={[
+                { value: 'condicion', label: 'Pend. por condición', title: 'Solo los almacenes que aplican a la condición: 1032 en corta caducidad; 1030+1031+1060 en las demás.' },
+                { value: 'centro', label: 'Pend. todo el centro', title: 'Todo el pendiente del material en el centro, sin importar el almacén.' },
+              ]}
+            />
+            <Button variant={isAdmin ? 'default' : 'outline'} size="sm" onClick={() => setIsAdmin((v) => !v)} className="gap-1.5">
+              {isAdmin ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
+              {isAdmin ? 'Admin ON' : 'Admin'}
+            </Button>
+          </>
+        )}
+        ayuda={(
+          <PasosAyuda pasos={[...PASOS_TABLA, ['Ver lotes', 'Arriba a la izquierda cambia «Ver» a «Por lote»: un renglón por lote con caducidad; clic en un lote muestra a quién ofrecerlo. «Todos los lotes de la hoja» muestra también los que no son de corta caducidad (solo en pantalla; no se descargan). La descarga siempre incluye el centro 1031.'], ['Acomodar columnas', '«Columnas» muestra u oculta; «Vistas» guarda tu acomodo.'], ['Ver detalle', 'Clic en el material para su detalle; clic en la cantidad de un centro para ese centro.']]}>
+            <CellLegend>Debajo de cada celda: <span className="text-danger">Pend</span> pendiente ({ambitoPend === 'centro' ? 'todo el centro' : 'por condición'}) · <span className="text-success">+N</span> tránsito · <AlertTriangle className="inline size-3 text-warning" /> lento (≥6m sin consumo)</CellLegend>
+          </PasosAyuda>
+        )}
+        masActivos={[gerente, sector, pendFiltro, invFiltro].filter(Boolean).length + (pasteCodes.length ? 1 : 0)}
+        mas={<>
+          <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
+          <FilterSelect value={sector} onChange={setSector} todos="Sector (todos)" options={sectores.map((s) => ({ value: s, label: s }))} />
+          <FilterSelect value={pendFiltro} onChange={setPendFiltro} todos="Pendiente (todos)" title="Pend. suma: el pendiente del renglón sumado en todos los centros, con el alcance elegido arriba." options={[{ value: 'con', label: 'Con pendiente' }, { value: 'sin', label: 'Sin pendiente' }]} />
+          <FilterSelect value={invFiltro} onChange={setInvFiltro} todos="Inv Suma (todos)" title="Inv Suma: el inventario del renglón sumado en todos los centros (más Disp 31-30 y 31-32)." options={[{ value: 'con', label: 'Con inventario' }, { value: 'sin', label: 'Sin inventario' }]} />
+          <PasteCodesFilter value={pasteCodes} onChange={setPasteCodes} label="material" />
+        </>}
       >
         <FilterSelect value={cond} onChange={setCond} todos="Condición (todas)" options={conds.map((c) => ({ value: c, label: c }))} />
-        <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
-        <FilterSelect value={sector} onChange={setSector} todos="Sector (todos)" options={sectores.map((s) => ({ value: s, label: s }))} />
         <FilterSelect value={centro} onChange={setCentro} todos="Centro (todos)" options={CENTERS.map((c) => ({ value: c, label: c }))} />
-        <FilterSelect value={pendFiltro} onChange={setPendFiltro} todos="Pendiente (todos)" title="Pend. suma: el pendiente del renglón sumado en todos los centros, con el alcance elegido arriba." options={[{ value: 'con', label: 'Con pendiente' }, { value: 'sin', label: 'Sin pendiente' }]} />
-        <FilterSelect value={invFiltro} onChange={setInvFiltro} todos="Inv Suma (todos)" title="Inv Suma: el inventario del renglón sumado en todos los centros (más Disp 31-30 y 31-32)." options={[{ value: 'con', label: 'Con inventario' }, { value: 'sin', label: 'Sin inventario' }]} />
-        <PasteCodesFilter value={pasteCodes} onChange={setPasteCodes} label="material" />
-        <Button
-          variant={isAdmin ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setIsAdmin((v) => !v)}
-          className="gap-1.5"
-        >
-          {isAdmin ? <LockOpen className="size-3.5" /> : <Lock className="size-3.5" />}
-          {isAdmin ? 'Admin ON' : 'Admin'}
-        </Button>
       </FilterBar>
 
       {vista === 'lote' && (
@@ -837,8 +890,21 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border px-3 py-2">
             <span className="text-xs text-text-muted">Meses restantes:</span>
             <MesesRestantesFiltro op={loteOp} desde={loteMeses} hasta={loteMesesHasta} onOp={setLoteOp} onDesde={setLoteMeses} onHasta={setLoteMesesHasta} />
+            {loteOp && lotesSinFecha > 0 && <span className="text-[11px] text-warning" title="Lotes sin fecha de caducidad: no se puede saber cuántos meses les quedan, así que el filtro de meses los deja fuera.">{formatNumber(lotesSinFecha)} sin fecha (fuera)</span>}
             <Button variant={ocultarSinDisp ? 'default' : 'outline'} size="sm" onClick={() => setOcultarSinDisp((v) => !v)} title="Oculta los lotes sin disponible (bloqueados o en cero)">Solo con disponible</Button>
+            {libros && <Button variant={verTodosLotes ? 'default' : 'outline'} size="sm" aria-pressed={verTodosLotes} onClick={() => setVerTodosLotes((v) => !v)} title="Incluye todos los lotes de la hoja Corta caducidad, también los que no son de corta caducidad">Todos los lotes de la hoja</Button>}
             <Button variant={soloCand ? 'default' : 'outline'} size="sm" onClick={() => setSoloCand((v) => !v)} title="Solo lotes cuyo material tiene pendiente o consumo">Solo candidatos</Button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm">Acomodar lotes<ChevronDown className="size-3.5" aria-hidden /></Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="flex w-60 flex-col items-stretch gap-2">
+            <Button variant={agruparLotes ? 'default' : 'outline'} size="sm" onClick={() => setAgruparLotes((v) => !v)} title="Una fila por material con su total; despliega cada material para ver sus lotes">Agrupar por material</Button>
+            {agruparLotes && (
+              <Button variant="outline" size="sm" onClick={() => setMatsAbiertos(matsAbiertos.size > 0 ? new Set() : new Set(lotesSort.sorted.map((l) => l.material)))}>
+                {matsAbiertos.size > 0 ? 'Contraer todos' : 'Expandir todos'}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -847,9 +913,11 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
             >
               <ArrowLeftRight className="mr-1 size-3.5" />{sustAbiertos.size > 0 ? 'Ocultar sustitutos' : 'Mostrar sustitutos'}
             </Button>
+              </PopoverContent>
+            </Popover>
             <Button variant={nOfertas ? 'default' : 'outline'} size="sm" onClick={() => setResumenOfertaAbierto(true)} title="Lotes seleccionados para ofertar a clientes">Resumen de ofertas ({nOfertas})</Button>
             <span className="flex items-center gap-1" aria-label="Leyenda de caducidad">{BUCKETS_CADUCIDAD.map((b) => <StatePill key={b.key} label={b.rango} cls={b.cls} />)}</span>
-            <span className="text-xs text-text-faint">{formatNumber(lotesSort.sorted.length)} lotes{libros ? ` · hoja: ${formatNumber(a.lotesHojaLibros)} lotes (${formatNumber(lotes.length)} con libre · ${formatNumber(a.lotesSinLibreLibros.length)} sin libre)` : ''}{lotesSinRenglon > 0 ? ` · ${formatNumber(lotesSinRenglon)} fuera por los filtros de arriba` : ''} · clic en un lote = candidatos a ofertar · clic derecho = Solicitar / Copiar</span>
+            <span className="text-xs text-text-faint">{formatNumber(lotesSort.sorted.length)} lotes{libros ? ` · hoja: ${formatNumber(a.lotesHojaLibros)} lotes (${formatNumber(lotes.length)} con libre · ${formatNumber(a.lotesSinLibreLibros.length)} sin libre)` : ''}{lotesSinRenglon > 0 ? ` · ${formatNumber(lotesSinRenglon)} fuera por los filtros de arriba` : ''}</span>
           </div>
           {/* La barra de arriba puede partirse en varias líneas: el scroll toma el alto que sobra (antes era 100% − 45px y el pie quedaba cortado). */}
           <div ref={lotesVirt.scrollRef} className="min-h-0 flex-1 overflow-auto">
@@ -861,7 +929,17 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
                   <SortableTableHead sortKey="centro" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} filter={<ColumnFilterMenuMulti columns={[filterColsLote[1]!, filterColsLote[2]!]} rows={filasLote} active={quickLote} onChange={setQuickLote} />}>Centro / Alm.</SortableTableHead>
                   <TableHead title="A quién se puede ofrecer según el centro del lote: Local = solo clientes de ese centro; Compartido = varios centros. Se edita en el panel de candidatos.">Se ofrece a</TableHead>
                   <SortableTableHead sortKey="lote" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} filter={<ColumnFilterMenu column={filterColsLote[3]!} rows={filasLote} active={quickLote} onChange={setQuickLote} />}>Lote</SortableTableHead>
-                  <SortableTableHead sortKey="disp" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} className="text-right">Disp.</SortableTableHead>
+                  <SortableTableHead sortKey="disp" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} className="text-right" title="Ordena por cantidad disponible. Debajo de cada cantidad va su importe (Disp. × costo).">
+                    Disp.
+                    <button
+                      type="button"
+                      onClick={(ev) => { ev.stopPropagation(); lotesSort.toggleSort('impDisp'); }}
+                      title="Ordenar por importe de lo disponible (Disp. × costo)"
+                      className={cn('ml-1 rounded border px-1 text-[11px] leading-4', lotesSort.sortKey === 'impDisp' ? 'border-accent bg-accent-soft text-accent' : 'border-border text-text-faint hover:text-text')}
+                    >
+                      ${lotesSort.sortKey === 'impDisp' ? (lotesSort.dir === 'asc' ? '↑' : '↓') : ''}
+                    </button>
+                  </SortableTableHead>
                   <SortableTableHead sortKey="dias" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort}>Vence</SortableTableHead>
                   <SortableTableHead sortKey="pendGeneral" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} className="text-right" title="Pendiente del material sumado en todos los centros y almacenes. El «+N» en ámbar es lo que suman sus sustitutos (aparte).">Pend. general</SortableTableHead>
                   <SortableTableHead sortKey="pendCentro" activeKey={lotesSort.sortKey} dir={lotesSort.dir} onSort={lotesSort.toggleSort} className="text-right" title="Pendiente del material en el centro del lote (todos los almacenes). El «+N» en ámbar es lo de sus sustitutos en ese centro.">Pend. centro</SortableTableHead>
@@ -872,7 +950,49 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
               <TableBody>
                 {lotesVirt.paddingTop > 0 && <tr><td style={{ height: lotesVirt.paddingTop }} colSpan={11} /></tr>}
                 {lotesVirt.items.map((vi) => {
-                  const l = lotesSort.sorted[vi.index];
+                  const item = itemsLote[vi.index];
+                  if (!item) return null;
+                  if (item.tipo === 'mat') {
+                    const abierto = matsAbiertos.has(item.material);
+                    const disp = item.lotes.reduce((sm, x) => sm + x.cantidadDisp, 0);
+                    const diasMin = item.lotes.reduce<number | null>((mn, x) => (x.dias === null ? mn : mn === null ? x.dias : Math.min(mn, x.dias)), null);
+                    const conds = [...new Set(item.lotes.map((x) => x.condicion).filter(Boolean))].join(', ');
+                    const centros = [...new Set(item.lotes.map((x) => x.centro))];
+                    const costo = a.enrich.matCosto(item.material);
+                    return (
+                      <TableRow
+                        key={`m-${item.material}`} ref={lotesVirt.measureElement} data-index={vi.index} tabIndex={0}
+                        aria-expanded={abierto}
+                        className="cursor-pointer bg-bg-inset/50 font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                        onClick={() => alternarMat(item.material)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternarMat(item.material); } }}
+                      >
+                        <TableCell>
+                          <span className="inline-flex items-center gap-1.5">
+                            <ChevronDown className={cn('size-3.5 transition-transform', !abierto && '-rotate-90')} />
+                            <Chip onClick={() => open({ type: 'material', material: item.material })}>{item.material}</Chip>
+                          </span>
+                          <div className="max-w-56 truncate text-[11px] font-normal text-text-faint">{item.lotes[0]?.textoBreve}</div>
+                        </TableCell>
+                        <TableCell className="text-xs font-normal">{conds || '—'}</TableCell>
+                        <TableCell className="whitespace-nowrap text-xs font-normal">{centros.length === 1 ? centros[0] : `${centros.length} centros`}</TableCell>
+                        <TableCell />
+                        <TableCell className="whitespace-nowrap text-xs font-normal">{formatNumber(item.lotes.length)} lote{item.lotes.length === 1 ? '' : 's'}</TableCell>
+                        <TableCell className="text-right">
+                          {formatNumber(disp)}
+                          {costo > 0 && disp > 0 && <div className="text-[11px] font-normal text-text-faint">{formatCurrency(disp * costo)}</div>}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs font-normal">
+                          {diasMin === null ? <span className="text-text-faint">—</span> : <StatePill label={diasMin < 0 ? 'vencido' : `desde ${(diasMin / DIAS_MES).toFixed(1)} m`} cls={bucketCaducidad(diasMin).cls} />}
+                        </TableCell>
+                        <TableCell className={`text-right ${item.lotes[0]!.pendGeneral > 0 ? 'text-danger' : 'text-text-faint'}`}>{formatNumber(item.lotes[0]!.pendGeneral)}</TableCell>
+                        <TableCell />
+                        <TableCell className={`text-right ${item.lotes[0]!.consumo > 0 ? '' : 'text-text-faint'}`}>{formatNumber(item.lotes[0]!.consumo)}</TableCell>
+                        <TableCell />
+                      </TableRow>
+                    );
+                  }
+                  const l = item.l;
                   return (
                     <SolicitarContextMenu
                       key={vi.index}
@@ -882,7 +1002,7 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
                       onVerDetalle={() => open({ type: 'material', material: l.material })}
                       copyItems={[{ label: 'Material', value: l.material }, { label: 'Lote', value: l.lote }, { label: 'Centro', value: l.centro }, { label: 'Almacén', value: l.almacen }]}
                     >
-                      <TableRow ref={lotesVirt.measureElement} data-index={vi.index} tabIndex={0} className={cn('cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent', !(l.cantidadDisp > 0) && 'opacity-50')} onClick={() => abrirCandidatos(l)} onKeyDown={(e) => { if (e.key === 'Enter') abrirCandidatos(l); }} title={!(l.cantidadDisp > 0) ? 'Sin disponible (bloqueado o en cero)' : undefined}>
+                      <TableRow ref={lotesVirt.measureElement} data-index={vi.index} tabIndex={0} className={cn('cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent', !(l.cantidadDisp > 0) && 'opacity-50', item.anidado && '[&>td:first-child]:pl-8')} onClick={() => abrirCandidatos(l)} onKeyDown={(e) => { if (e.key === 'Enter') abrirCandidatos(l); }} title={!(l.cantidadDisp > 0) ? 'Sin disponible (bloqueado o en cero)' : undefined}>
                         <TableCell>
                           <span className="inline-flex items-center gap-1.5">
                             <Chip onClick={() => open({ type: 'material', material: l.material })}>{l.material}</Chip>
@@ -917,9 +1037,17 @@ export function InventarioPage({ modo = 'rep' }: InventarioPageProps = {}) {
                         <TableCell className="whitespace-nowrap text-xs">{l.centro} · {l.almacen || '—'}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs">{modoDeCentro(l.centro, modosCentro) === 'local' ? <StatePill label={`Solo centro ${l.centro}`} cls="amb" /> : <StatePill label="Varios centros" cls="vio" />}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs">{l.lote || '—'}</TableCell>
-                        <TableCell className="text-right">{formatNumber(l.cantidadDisp)}</TableCell>
+                        <TableCell className="text-right">
+                          {formatNumber(l.cantidadDisp)}
+                          {(() => {
+                            const costo = a.enrich.matCosto(l.material);
+                            return costo > 0 && l.cantidadDisp > 0
+                              ? <div className="text-[11px] text-text-faint" title={`Disp. × costo (${formatCurrency(costo)})`}>{formatCurrency(l.cantidadDisp * costo)}</div>
+                              : null;
+                          })()}
+                        </TableCell>
                         <TableCell className="whitespace-nowrap text-xs">
-                          {l.dias === null ? <span className="text-text-faint">—</span> : <StatePill label={l.dias < 0 ? 'vencido' : `${(l.dias / DIAS_MES).toFixed(1)} meses`} cls={bucketCaducidad(l.dias).cls} />}
+                          {l.dias === null ? <span className="text-text-faint">NA</span> : <StatePill label={l.dias < 0 ? 'vencido' : `${(l.dias / DIAS_MES).toFixed(1)} meses`} cls={bucketCaducidad(l.dias).cls} />}
                           <div className="text-[11px] text-text-faint">{formatFechaCaducidad(l.fechaCaducidad)}{l.lote && <EditarCaducidad material={l.material} lote={l.lote} fecha={l.fechaCaducidad} />}</div>
                         </TableCell>
                         <TableCell className={`text-right font-medium ${l.pendGeneral > 0 ? 'text-danger' : 'text-text-faint'}`}>{formatNumber(l.pendGeneral)}<MasSustituto n={l.sust.pendGeneral} sust={l.sust.detalle} campo="pendGeneral" /></TableCell>

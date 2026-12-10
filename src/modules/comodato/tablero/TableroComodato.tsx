@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
+import { useGruposPorDefecto } from '@/hooks/useGruposPorDefecto';
 import { Select } from '@/components/ui/select';
 import { ExportButton, SegmentedControl } from '@/components/layout/report';
 import { exportXlsxMultiSheet, stamp } from '@/lib/exportXlsx';
@@ -67,7 +70,16 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
   }, [dataAll]);
 
   const data = useMemo(() => aplicarPeriodo(dataAll, serie, filtros.pDesde, filtros.pHasta), [dataAll, serie, filtros.pDesde, filtros.pHasta]);
-  const rows = useMemo(() => aplicarFiltros(data, filtros), [data, filtros]);
+  // Grupo cliente: el mismo filtro (y el mismo valor predefinido) que en el resto de los módulos; se aplica antes que los filtros propios del tablero.
+  const gruposOpciones = useMemo(() => valoresUnicos(data, F.grupo), [data]);
+  const [gruposSel, setGruposSel, reiniciarGrupos] = useGruposPorDefecto(gruposOpciones);
+  const dataGrupo = useMemo(() => {
+    if (!gruposSel.length) return data;
+    const ok = new Set(gruposSel);
+    return data.filter((d) => { const g = String(d[F.grupo] ?? ''); return !g || ok.has(g); }); // sin grupo: nunca se oculta
+  }, [data, gruposSel]);
+  const [masAbierto, setMasAbierto] = useState(false);
+  const rows = useMemo(() => aplicarFiltros(dataGrupo, filtros), [dataGrupo, filtros]);
   const meses = useMemo(() => mesesSerie(serie), [serie]);
 
   const setTrend = useCallback((t: Partial<{ cli: string; metric: MetricaSerie }>) => setTrendState((p) => ({ ...p, ...t })), []);
@@ -90,7 +102,7 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
   };
 
   // Las opciones de cada filtro salen de lo que dejan los DEMÁS filtros: así nunca se elige un valor que daría cero resultados.
-  const sin = (k: keyof Filtros) => aplicarFiltros(data, { ...filtros, [k]: '' });
+  const sin = (k: keyof Filtros) => aplicarFiltros(dataGrupo, { ...filtros, [k]: '' });
   const sel = (k: keyof Filtros, etiqueta: string, opciones: string[], lbl?: (v: string) => string) => (
     <Select key={k} value={String(filtros[k])} onChange={(ev) => setFiltros((f) => ({ ...f, [k]: ev.target.value }))} className="w-auto max-w-56" aria-label={etiqueta} title={AYUDA_FILTRO[k] ?? etiqueta}>
       <option value="">{etiqueta}</option>
@@ -114,7 +126,7 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
             ariaLabel="Vista del tablero"
             value={vista}
             onChange={setVista}
-            options={[{ value: 'dir', label: '📊 Dirección' }, { value: 'ger', label: '🛠️ Gerencial' }, { value: 'com', label: '🧭 Comercial' }]}
+            options={[{ value: 'dir', label: 'Dirección' }, { value: 'ger', label: 'Gerencial' }, { value: 'com', label: 'Comercial' }]}
           />
           <div className="flex items-center gap-3">
             <span className="text-[11px] text-text-faint">{rows.length.toLocaleString('es-MX')} registros{hayFiltrosTexto(filtros) ? ' (filtrados)' : ''}</span>
@@ -126,12 +138,22 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
           <input
             value={filtros.q}
             onChange={(ev) => setFiltros((f) => ({ ...f, q: ev.target.value }))}
-            placeholder="🔍 Buscar cliente…"
+            placeholder="Buscar cliente…"
             className="h-9 w-48 rounded-md border border-border bg-bg-elevated px-2 text-sm"
             aria-label="Buscar cliente"
           />
+          <GrupoClienteFilter opciones={gruposOpciones} seleccion={gruposSel} onChange={setGruposSel} />
           {sel('pDesde', 'Periodo desde', meses, lblMes)}
           {sel('pHasta', 'A la fecha', meses, lblMes)}
+          {(() => {
+            const n = (['status', 'tend', 'rent', 'tipo', 'ejec', 'zona', 'equipo', 'recup'] as const).filter((k) => filtros[k]).length + (filtros.comod ? 1 : 0);
+            return (
+              <Button variant={n > 0 ? 'default' : 'outline'} size="sm" aria-expanded={masAbierto} onClick={() => setMasAbierto((v) => !v)}>
+                <SlidersHorizontal className="size-3.5" />Más filtros{n > 0 ? ` (${n})` : ''}
+              </Button>
+            );
+          })()}
+          {masAbierto && <div className="flex basis-full flex-wrap items-center gap-2 rounded-md border border-border bg-bg px-2 py-1.5">
           {sel('status', 'Estado del equipo', valoresUnicos(sin('status'), F.status))}
           {sel('tend', 'Tendencia', valoresUnicos(sin('tend'), F.tend))}
           {sel('rent', 'Rentabilidad', valoresUnicos(sin('rent'), F.rentable))}
@@ -143,9 +165,9 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
           </Select>
           {sel('ejec', 'Ejecutivo', valoresUnicos(sin('ejec'), F.ejec))}
           {sel('zona', 'Zona', [...new Set(sin('zona').map((d) => fmtZona(d[F.zona])).filter(Boolean))].sort())}
-          {sel('grupo', 'Grupo cliente', valoresUnicos(sin('grupo'), F.grupo))}
           {sel('equipo', 'Equipo / Canister', valoresUnicos(sin('equipo'), F.desc))}
           {sel('recup', 'Recuperable', valoresUnicos(sin('recup'), F.recup))}
+          </div>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +176,7 @@ export function TableroComodato({ resultado }: { resultado: ResultadoComodatoLib
               {activos.map((k) => chip(k, ETIQUETA_FILTRO[k]!, String(filtros[k]), () => setFiltros((f) => ({ ...f, [k]: '' }))))}
               {filtros.comod && chip('comod', 'Comodato', filtros.comod === 'con' ? 'Con' : 'Sin', () => setFiltros((f) => ({ ...f, comod: '' })))}
               {(filtros.pDesde || filtros.pHasta) && chip('periodo', 'Periodo', `${filtros.pDesde ? lblMes(filtros.pDesde) : 'inicio'} → ${filtros.pHasta ? lblMes(filtros.pHasta) : 'a la fecha'}`, () => setFiltros((f) => ({ ...f, pDesde: '', pHasta: '' })))}
-              <button type="button" onClick={() => setFiltros(FILTROS_VACIOS)} className="text-xs text-accent hover:underline">Limpiar todo</button>
+              <button type="button" onClick={() => { setFiltros(FILTROS_VACIOS); reiniciarGrupos(); }} className="text-xs text-accent hover:underline">Limpiar todo</button>
             </>
           ) : (
             <span className="text-[11px] text-text-faint">Sin filtros · clic en cualquier fila para ver la ficha del cliente</span>

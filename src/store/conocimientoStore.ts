@@ -31,6 +31,12 @@ interface ConocimientoState {
   addObservacion: (o: Observacion) => Promise<void>;
   removeObservacion: (id: number) => Promise<void>;
   addOferta: (o: Oferta) => Promise<void>;
+  /** Quita ofertas registradas por error; devuelve cuántas se quitaron. */
+  eliminarOfertas: (ids: number[]) => Promise<number>;
+  /** Asocia una oferta aceptada a un pedido para su seguimiento. */
+  asociarPedido: (id: number, pedido: string) => Promise<void>;
+  /** Vuelve a leer las ofertas del servidor (las respuestas de las ligas llegan sin pasar por esta app). */
+  recargarOfertas: () => Promise<void>;
   registrarResultado: (id: number, patch: Pick<Oferta, 'resultado'> & Partial<Oferta>) => Promise<void>;
   /** Ofertas por ejecutivo: alta masiva (una por línea del Excel; ya registradas se omiten) y cambio de estatus con historial. */
   registrarOfertasLote: (ofertas: Oferta[]) => Promise<number>;
@@ -278,6 +284,36 @@ export const useConocimientoStore = create<ConocimientoState>()((set, get) => ({
         hechas += 1;
       } catch (err) {
         toast.fromError(err, 'No se pudo registrar una oferta');
+        break;
+      }
+    }
+    return hechas;
+  },
+
+  asociarPedido: async (id, pedido) => {
+    await ofertaRepository.updateOferta(id, { pedido });
+    set((s) => ({ ofertas: s.ofertas.map((o) => (o.id === id ? { ...o, pedido } : o)) }));
+  },
+
+  recargarOfertas: async () => {
+    try {
+      const ofertas = await ofertaRepository.listOfertas();
+      set((s) => ({ ofertas, clientesByDest: byDest(s.clientes, ofertas) }));
+    } catch { /* sin conexión: se queda lo que hay */ }
+  },
+
+  eliminarOfertas: async (ids) => {
+    let hechas = 0;
+    for (const id of ids) {
+      try {
+        await ofertaRepository.deleteOferta(id);
+        set((s) => {
+          const ofertas = s.ofertas.filter((o) => o.id !== id);
+          return { ofertas, clientesByDest: byDest(s.clientes, ofertas) };
+        });
+        hechas += 1;
+      } catch (err) {
+        toast.fromError(err, 'No se pudo quitar una oferta');
         break;
       }
     }

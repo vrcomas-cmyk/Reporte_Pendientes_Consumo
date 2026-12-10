@@ -2,7 +2,7 @@ import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { ReportPage, PageHeader } from '@/components/layout/report';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Send, Check, X, Save, Plus, Trash2 } from 'lucide-react';
+import { Download, Send, Save, Plus, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -29,12 +29,14 @@ import {
 } from '@/core/calculadoraPrecios';
 import { etiquetaCombinacion } from '@/core/enrich';
 import { AutorizacionExcel } from './AutorizacionExcel';
+import { PorAutorizar } from './PorAutorizar';
+import { VistaSimplePrecios, type FilaSimple } from './VistaSimplePrecios';
 import { useFiltroPropuestas } from './useFiltroPropuestas';
 import { HistorialPrecios, VigenciaCelda } from './VigenciaPrecios';
 import { StatePill } from '@/modules/analytics/ui';
 import { CapturaPrecios } from './CapturaPrecios';
 import { estatusDeFila, resumenAvisos, type Aviso, type Estatus, type EstatusFila } from '@/core/estatusPrecios';
-import { cargarPolitica, guardarPolitica, enviarPropuestas, resolverPropuestas, vigentes, type NuevaPropuesta } from '@/services/preciosService';
+import { cargarPolitica, guardarPolitica, enviarPropuestas, vigentes, type NuevaPropuesta } from '@/services/preciosService';
 
 const MESES_HISTORIAL = 12;
 const ORIGEN_TXT: Record<OrigenBase, string> = {
@@ -105,7 +107,9 @@ export function PreciosPage() {
   const a = useAnalytics();
   const catalog = useDataStore((s) => s.catalog);
   const isAdmin = usePermissionsStore((s) => s.perms.isAdmin);
+  const puedeAutorizar = usePermissionsStore((s) => s.perms.isAdmin || !!s.perms.autorizaPrecios);
   const costoVisible = useCostoVisible();
+  const [verHistorico, setVerHistorico] = useState(false);
   const propuestas = usePreciosStore((s) => s.propuestas);
   const recargar = usePreciosStore((s) => s.load);
   const [pol, setPol] = useState<Politica>(POLITICA_DEFECTO);
@@ -113,7 +117,6 @@ export function PreciosPage() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [margenManual, setMargenManual] = useState<Record<string, number | null>>({});
-  const [ajuste, setAjuste] = useState<Record<string, string>>({});
   const [filtro, setFiltro] = useState('');
   const [filtroEstatus, setFiltroEstatus] = useState<'todos' | Estatus | 'aviso'>('todos');
   const [ocupado, setOcupado] = useState(false);
@@ -144,7 +147,8 @@ export function PreciosPage() {
   const inventarios = useMemo(() => {
     const lotesCc = new Map<string, LoteSeg[]>();
     for (const l of a.lotesLibros) {
-      if (!(l.cantidadDisp > 0)) continue;
+      // Los de precio normal no se mandan a autorizar.
+      if (!(l.cantidadDisp > 0) || l.precioNormal) continue;
       const f = l.fechaCaducidad ? new Date(`${l.fechaCaducidad}T00:00:00`) : null;
       const k = norm(l.material);
       const arr = lotesCc.get(k) ?? [];
@@ -266,19 +270,6 @@ export function PreciosPage() {
     } finally { setOcupado(false); }
   }
 
-  async function resolver(p: (typeof propuestas)[number], estado: 'autorizado' | 'rechazado') {
-    setOcupado(true);
-    try {
-      const t = ajuste[p.id];
-      const precios = t != null && t !== '' ? { [p.id]: Number(t) } : undefined;
-      await resolverPropuestas([p], estado, email, { precios });
-      toast.success(estado === 'autorizado' ? 'Autorizado' : 'Rechazado', `${p.material}${precios ? ` a ${formatCurrency(precios[p.id])}` : ''}.`);
-      await recargar();
-    } catch (e) {
-      toast.error('No se pudo resolver', e instanceof Error ? e.message : String(e));
-    } finally { setOcupado(false); }
-  }
-
   function agregarRegla() {
     const clave = nuevaRegla.clave.trim();
     if (!clave || nuevaRegla.margenMin == null || !(nuevaRegla.margenMin > 0 && nuevaRegla.margenMin < 1)) {
@@ -293,10 +284,36 @@ export function PreciosPage() {
   // «Por autorizar» y «Autorizados» solo muestran ofertas CON condición (la «base» sin condición ya no se autoriza).
   const esOferta = (p: { concepto: string; condicion: string }) => p.concepto === 'oferta' && p.condicion.trim() !== '';
   const porAutorizar = useMemo(() => propuestas.filter((p) => p.estado === 'enviado' && esOferta(p)), [propuestas]);
-  const autorizados = useMemo(() => vigentes(propuestas, (m) => a.enrich.matCosto(m)).filter((p) => p.concepto === 'oferta' && p.condicion.trim() !== ''), [propuestas, a.enrich]);
+  const autorizados = useMemo(() => vigentes(propuestas).filter((p) => p.concepto === 'oferta' && p.condicion.trim() !== ''), [propuestas]);
   // Buscador + filtros por cualquier columna (y embudo en cada encabezado) de «Por autorizar» y «Autorizados».
   const fAut = useFiltroPropuestas(porAutorizar, a, costoVisible);
   const fVig = useFiltroPropuestas(autorizados, a, costoVisible);
+
+  // Existencia por material + condición, para estimar la ganancia al autorizar.
+  const inventarios_ = useMemo(() => new Map(filas.map((f) => [`${norm(f.material)}|${combinacionDe(f.banderas)}`, f.inventario])), [filas]);
+  const inventarioDe = (p: { material: string; condicion: string }) => inventarios_.get(`${norm(p.material)}|${p.condicion}`) ?? 0;
+  const filasSimples: FilaSimple[] = filas.map((f) => {
+    const { k } = detalleFila(f);
+    const e = estatusDe.get(k);
+    const estatus = e?.estatus ?? 'sin-enviar';
+    const sePuede = seleccionable(f);
+    return {
+      k, material: f.material, texto: f.texto, sector: f.sector, grupo: f.grupo, condicion: etiquetaCombinacion(combinacionDe(f.banderas)),
+      autorizado: e?.autorizado ?? null, estatus: ESTATUS_TXT[estatus], seleccionable: sePuede,
+      porMandar: sePuede && (estatus !== 'autorizado' || (e?.avisos.length ?? 0) > 0),
+      nota: estatus === 'rechazado' ? (e?.propuesta as { comentario?: string | null } | null)?.comentario ?? '' : '',
+    };
+  });
+
+  // Lotes de corta caducidad a precio normal: se ven en Consulta, sin casilla de envío.
+  for (const material of new Set(a.lotesLibros.filter((l) => l.precioNormal && l.cantidadDisp > 0).map((l) => l.material))) {
+    const m = materiales.get(norm(material));
+    if (!m) continue;
+    filasSimples.push({
+      k: `normal|${material}`, material: m.material, texto: m.texto, sector: m.sector, grupo: m.grupo, condicion: etiquetaCombinacion('CC'),
+      autorizado: null, estatus: { txt: 'Precio normal', cls: '', ayuda: 'Se oferta a precio de lista o del pedido: no pide precio autorizado' }, porMandar: false, seleccionable: false, nota: '',
+    });
+  }
 
   /** Descuento / % del margen cedido / margen de un precio contra su base y costo (CÁLCULO INVERSO). */
   const celdasAnalisis = (precio: number, base: number | null, costo: number) => {
@@ -310,15 +327,19 @@ export function PreciosPage() {
       {a.facturacionCalculando && <p className="text-sm text-text-muted" role="status">Calculando facturación… {Math.round(a.facturacionProgreso * 100)}% — Mín / Prom / Máx aparecen al terminar.</p>}
       {a.facturacionError && <p className="text-sm text-danger">No se pudo armar la facturación: {a.facturacionError}</p>}
       {!a.facturacionCalculando && !a.facturacion.rf && <p className="text-sm text-text-faint">Sin facturación cargada: la base se calcula solo con el margen objetivo. Sincroniza la facturación en Carga.</p>}
-      <Tabs defaultValue="calc">
+      <Tabs defaultValue={new URLSearchParams(window.location.search).get('tab') === 'aut' || (!isAdmin && puedeAutorizar) ? 'aut' : 'sim'}>
         <TabsList>
-          <TabsTrigger value="calc" title="Combinaciones nuevas sin enviar y otros avisos">Calculadora{resumen.nuevos > 0 ? ` · ${resumen.nuevos} nuevas` : ''}{resumen.conAviso - resumen.nuevos > 0 ? ` · ${resumen.conAviso - resumen.nuevos} avisos` : ''}</TabsTrigger>
-          <TabsTrigger value="cap" title="Buscar o pegar materiales con su precio y vigencia (sin autorización)">Captura manual</TabsTrigger>
+          <TabsTrigger value="sim" title="Material, condición y precio autorizado; lo que falta mandar">Consulta</TabsTrigger>
+          <TabsTrigger value="calc" title="Cómo se calcula cada precio, y ajustarlo antes de mandarlo">Calculadora</TabsTrigger>
           <TabsTrigger value="aut">Por autorizar ({porAutorizar.length})</TabsTrigger>
-          <TabsTrigger value="vig">Autorizados ({autorizados.length})</TabsTrigger>
-          <TabsTrigger value="his" title="Todos los precios autorizados, también los que ya no rigen">Histórico</TabsTrigger>
+          <TabsTrigger value="vig" title="Precios que rigen hoy y su histórico">Autorizados ({autorizados.length})</TabsTrigger>
+          <TabsTrigger value="cap" title="Subir, pegar o capturar precios (sin autorización)">Cargar precios</TabsTrigger>
           <TabsTrigger value="par">Parámetros</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="sim">
+          <VistaSimplePrecios filas={filasSimples} sel={sel} setSel={setSel} ocupado={ocupado} onEnviar={enviar} />
+        </TabsContent>
 
         <TabsContent value="calc">
           <Card className="p-3">
@@ -359,7 +380,7 @@ export function PreciosPage() {
                 };
               }), 'Precios')}><Download className="size-4" /> Exportar</Button>
             </div>
-            {!visibles.length ? <EmptyState title="Sin materiales con condición" description="Se necesitan el catálogo, la facturación y los libros de Inv_Condicion cargados, y al menos un Status incluido en Parámetros." /> : (
+            {!visibles.length ? <EmptyState title="Sin materiales con condición" description="Se necesitan el catálogo, la facturación y los libros de Inv_Condicion cargados, y al menos un Status incluido en Parámetros." /> :(
               <Table>
                 <TableHeader><TableRow>
                   <TableHead className="w-8"><input type="checkbox" aria-label="Seleccionar todos los visibles" title="Seleccionar todos los visibles que se pueden mandar a autorizar" checked={todasMarcadas} disabled={!clavesSeleccionables.length} onChange={alternarTodas} /></TableHead>
@@ -431,66 +452,28 @@ export function PreciosPage() {
 
         <TabsContent value="aut">
           <Card className="p-3">
-            <AutorizacionExcel a={a} pendientes={porAutorizar} isAdmin={isAdmin} email={email} costoVisible={costoVisible} onAplicado={recargar} />
-            {!porAutorizar.length ? <EmptyState title="Nada por autorizar" description="Los precios enviados desde la Calculadora aparecen aquí." /> : (
-              <>
-                {isAdmin && <p className="mb-2 text-xs text-text-faint">Puedes ajustar el precio antes de autorizar (p. ej. calculó 20 y autorizas 25): el descuento, el % del margen cedido y el margen se recalculan al instante.</p>}
-                {fAut.barra}
-                {!fAut.visibles.length ? <p className="py-6 text-center text-sm text-text-muted">Ningún renglón coincide con la búsqueda o los filtros.</p> : (
-                <Table wrapperClassName="max-h-[70vh] rounded-lg border border-border">
-                  <TableHeader className="sticky top-0 z-20 bg-bg-elevated shadow-[0_1px_0_var(--border)]">
-                    <TableRow>
-                      {fAut.th('material', 'Material')}{fAut.th('sector', 'Sector / Grupo')}{fAut.th('condicion', 'Condición')}
-                      {costoVisible && fAut.th('costo', 'Costo', true)}{fAut.th('base', 'Base', true)}{fAut.th('calculado', 'Calculado', true)}
-                      {fAut.th('precio', 'Precio', true)}{fAut.th('descuento', 'Descuento', true)}{fAut.th('cede', 'Cede del margen', true)}{fAut.th('margen', 'Margen', true)}
-                      {fAut.th('solicito', 'Solicitó')}<TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {fAut.visibles.map((p) => {
-                      const t = ajuste[p.id];
-                      const precio = t != null && t !== '' ? Number(t) : p.precioPropuesto;
-                      const mal = !precioValido(precio, p.costoAlEnviar);
-                      const an = celdasAnalisis(precio, p.baseAlEnviar, p.costoAlEnviar);
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell><div className="font-mono text-xs">{p.material}</div><div className="max-w-64 truncate text-[11px] text-text-faint">{a.enrich.matTexto(p.material)}</div></TableCell>
-                          <TableCell className="text-xs"><div>{a.enrich.matSector(p.material)}</div><div className="text-text-faint">{a.enrich.matGrupo(p.material)}</div></TableCell>
-                          <TableCell>{etiquetaCombinacion(p.condicion)}</TableCell>
-                          {costoVisible && <TableCell className="text-right tabular-nums">{formatCurrency(p.costoAlEnviar)}</TableCell>}
-                          <TableCell className="text-right tabular-nums">{p.baseAlEnviar ? formatCurrency(p.baseAlEnviar) : '—'}</TableCell>
-                          <TableCell className="text-right tabular-nums">{formatCurrency(p.precioCalculado)}</TableCell>
-                          <TableCell className="text-right">
-                            {isAdmin ? (
-                              <input aria-label={`Precio a autorizar ${p.material}`} inputMode="decimal" title={mal ? 'Debe ser mayor al costo' : undefined}
-                                className={`${inputCls} ${mal ? 'border-danger text-danger' : 'border-border'}`} value={t ?? p.precioPropuesto.toFixed(2)}
-                                onChange={(e) => setAjuste((s) => ({ ...s, [p.id]: e.target.value }))} />
-                            ) : <span className="tabular-nums">{formatCurrency(p.precioPropuesto)}</span>}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">{an && !mal ? formatFraccion(an.descuento) : '—'}</TableCell>
-                          <TableCell className="text-right tabular-nums">{an && !mal ? formatFraccion(an.cede) : '—'}</TableCell>
-                          <TableCell className="text-right tabular-nums">{!mal ? formatFraccion((precio - p.costoAlEnviar) / precio) : '—'}</TableCell>
-                          <TableCell className="text-xs">{p.solicitadoPor}</TableCell>
-                          <TableCell className="text-right">
-                            {isAdmin ? (
-                              <>
-                                <Button size="sm" variant="outline" disabled={ocupado || mal} onClick={() => resolver(p, 'autorizado')}><Check className="size-4" /> Autorizar</Button>{' '}
-                                <Button size="sm" variant="outline" disabled={ocupado} onClick={() => resolver(p, 'rechazado')}><X className="size-4" /> Rechazar</Button>
-                              </>
-                            ) : <span className="text-xs text-text-faint">Pendiente de un administrador</span>}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-                )}
-              </>
+            <AutorizacionExcel a={a} pendientes={porAutorizar} isAdmin={puedeAutorizar} email={email} costoVisible={costoVisible} onAplicado={recargar} />
+            {!porAutorizar.length ? <EmptyState title="Nada por autorizar" description="Los precios enviados desde la Calculadora o la Vista simple aparecen aquí." /> : (
+              <PorAutorizar a={a} filtro={fAut} isAdmin={puedeAutorizar} email={email} costoVisible={costoVisible} inventarioDe={inventarioDe} onResuelto={recargar} />
             )}
           </Card>
         </TabsContent>
 
         <TabsContent value="vig">
+          <div className="mb-3 inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Qué precios ver">
+            {([false, true] as const).map((h) => (
+              <button key={String(h)} type="button" aria-pressed={verHistorico === h} onClick={() => setVerHistorico(h)}
+                className={`rounded px-3 py-1 text-xs ${verHistorico === h ? 'bg-accent text-accent-fg' : 'text-text-muted hover:bg-bg-inset'}`}>
+                {h ? 'Histórico' : 'Vigentes hoy'}
+              </button>
+            ))}
+          </div>
+          {verHistorico ? (
+            <div className="space-y-3">
+              <Input type="search" aria-label="Buscar en el histórico" placeholder="Buscar material o condición…" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="max-w-sm" />
+              <HistorialPrecios propuestas={propuestas} matTexto={(m) => a.enrich.matTexto(m)} filtro={filtro} />
+            </div>
+          ) : (
           <Card className="p-3">
             {!autorizados.length ? <EmptyState title="Sin precios autorizados" description="Al autorizarse, el precio de oferta sustituye al de los demás reportes." /> : (
               <>
@@ -518,6 +501,7 @@ export function PreciosPage() {
                           {modificado(p) ? <span title="El autorizador cambió el precio que se le mandó"><span className="text-text-faint line-through">{formatCurrency(p.precioEnviado ?? 0)}</span> → </span> : null}
                           {formatCurrency(p.precioPropuesto)}
                           {modificado(p) && <div className="text-[11px] text-warning">modificado</div>}
+                          {a.enrich.matCosto(p.material) > 0 && p.precioPropuesto <= a.enrich.matCosto(p.material) && <div className="text-[11px] text-danger" title="El costo actual ya no queda cubierto por este precio. Sigue rigiendo hasta que autorices otro.">Bajo el costo actual</div>}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{an ? formatFraccion(an.descuento) : '—'}</TableCell>
                         <TableCell className="text-right tabular-nums">{an ? formatFraccion(an.cede) : '—'}</TableCell>
@@ -533,17 +517,11 @@ export function PreciosPage() {
               </>
             )}
           </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="cap">
-          <CapturaPrecios materiales={materiales} estados={estadosRev.map(([st]) => st)} email={email} costoVisible={costoVisible} onEnviado={recargar} />
-        </TabsContent>
-
-        <TabsContent value="his">
-          <div className="space-y-3">
-            <Input type="search" aria-label="Buscar en el histórico" placeholder="Buscar material o condición…" value={filtro} onChange={(e) => setFiltro(e.target.value)} className="max-w-sm" />
-            <HistorialPrecios propuestas={propuestas} matTexto={(m) => a.enrich.matTexto(m)} filtro={filtro} />
-          </div>
+          <CapturaPrecios materiales={materiales} estados={estadosRev.map(([st]) => st)} email={email} costoVisible={costoVisible} propuestas={propuestas} historial={historial} onEnviado={recargar} />
         </TabsContent>
 
         <TabsContent value="par">
@@ -671,7 +649,7 @@ export function PreciosPage() {
 
             {isAdmin && (
               <Button size="sm" disabled={ocupado} onClick={async () => {
-                try { await guardarPolitica(pol, email); toast.success('Parámetros guardados'); } catch (e) { toast.error('No se pudo guardar', e instanceof Error ? e.message : String(e)); }
+                try { await guardarPolitica(pol, email); await usePreciosStore.getState().load(); toast.success('Parámetros guardados'); } catch (e) { toast.error('No se pudo guardar', e instanceof Error ? e.message : String(e)); }
               }}><Save className="size-4" /> Guardar parámetros</Button>
             )}
           </Card>

@@ -9,7 +9,7 @@ import { norm, num } from '@/lib/text';
 import { esMesValido, mesCanon } from './resumenFac';
 import type { ResumenFacRow } from './types';
 import { claveMaterial, numero } from './pedidos';
-import { vigenciaCorta } from './inventoryRules';
+import { pidePrecio } from './reglaCortaCaducidad';
 import type { DetalleLotesCondicion } from './invCondicionLibros';
 import {
   calcularPrecioBase, calcularPrecioOferta, combinacionDe, paramsDeSector, percentilPonderado, resolverMargenMin, BANDERA_CC, BANDERA_PNC, MIN_PUNTOS_MATERIAL,
@@ -118,8 +118,9 @@ export function segmentosDeMaterial(e: EntradaSegmentos, hoy: Date = new Date())
 
   acumula(e.lotesCc.filter((l) => l.cantidad > 0), [BANDERA_CC, ...lm]);
   const pnc = e.lotesPnc.filter((l) => l.cantidad > 0);
-  acumula(pnc.filter((l) => vigenciaCorta(l.vence, hoy)), [BANDERA_CC, ...lm, BANDERA_PNC]);
-  acumula(pnc.filter((l) => !vigenciaCorta(l.vence, hoy)), [...lm, BANDERA_PNC]);
+  const corto = (l: LoteSeg) => !!l.vence && pidePrecio({ material: '', fecha: l.vence }, hoy);
+  acumula(pnc.filter(corto), [BANDERA_CC, ...lm, BANDERA_PNC]);
+  acumula(pnc.filter((l) => !corto(l)), [...lm, BANDERA_PNC]);
   return out;
 }
 

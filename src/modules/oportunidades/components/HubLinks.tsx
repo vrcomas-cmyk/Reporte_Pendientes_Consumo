@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Boxes, Activity, ClipboardList, Truck, HandCoins } from 'lucide-react';
+import { Boxes, Activity, ClipboardList, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { rutaRetirada } from '@/lib/modoLibros';
 
@@ -15,7 +15,6 @@ export function HubLinks({ material }: { material: string }) {
     { label: 'Consumo', icon: Activity, to: `/consumo?material=${q}` },
     { label: 'Pedidos', icon: ClipboardList, to: `/sugerencias?material=${q}` },
     { label: 'Solicitudes DRP', icon: Truck, to: '/solicitudes' },
-    { label: 'Comodato', icon: HandCoins, to: '/comodato' },
   ];
   return (
     <div className="flex flex-wrap gap-1.5">

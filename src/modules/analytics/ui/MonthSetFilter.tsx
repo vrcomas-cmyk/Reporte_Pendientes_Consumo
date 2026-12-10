@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ABREVIATURAS_MES, mesDeKey, normalizarMeses, parsearMeses, resumirMeses } from '@/core/mesesSeleccion';
+import { ABREVIATURAS_MES, mesDeKey, mesesDeTrimestre, normalizarMeses, parsearMeses, resumirMeses } from '@/core/mesesSeleccion';
 import { mesKey } from '@/core/resumenFac';
 import { cn } from '@/lib/utils';
 
 /** Filtro de periodo por MESES, estilo SAP: se puede escribir (un mes, un rango o periodos saltados, p. ej.
  *  "ene/2026-mar/2026, 07/2026" o "01/2026 a 03/2026") o abrir el calendario con el botón y marcar meses:
- *  clic = marcar/quitar un mes, Mayús+clic = rango desde el último clic, y se puede cambiar de año sin perder lo marcado. */
+ *  clic = marcar/quitar un mes o un trimestre, Mayús+clic = rango desde el último clic, y se puede cambiar de año sin perder lo marcado.
+ *  En el calendario se marca sobre un borrador: el filtro (que recalcula toda la página) se aplica una sola vez, con «Aplicar» o al cerrar. */
 export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
   /** Meses elegidos, 'mm/aaaa'. Vacío = sin filtro. */
   meses: string[];
@@ -21,6 +22,16 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
   const [abierto, setAbierto] = useState(false);
   const [anio, setAnio] = useState(() => (meses.length ? Math.floor((mesKey(meses[meses.length - 1] ?? '') - 1) / 12) : new Date().getFullYear()));
   const ancla = useRef<number | null>(null);
+  const anclaT = useRef<number | null>(null);
+  const [borrador, setBorrador] = useState<string[]>(meses);
+
+  /** Solo avisa si la selección cambió de verdad. */
+  const emitir = (next: string[]) => { if (next.join() !== meses.join()) onChange(next); };
+  const alAbrir = (open: boolean) => {
+    if (open) { setBorrador(meses); ancla.current = null; anclaT.current = null; }
+    else emitir(borrador);
+    setAbierto(open);
+  };
 
   // El valor puede cambiar desde afuera (Limpiar filtros, calendario): resincroniza el texto mostrado.
   useEffect(() => {
@@ -37,11 +48,11 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
     if (malos.length) return; // se deja el texto para que se corrija
     ultimoResumen.current = resumirMeses(leidos);
     setTexto(ultimoResumen.current);
-    onChange(leidos);
+    emitir(leidos);
   };
 
-  const sel = new Set(meses.map(mesKey));
-  const aplicarKeys = (keys: Set<number>) => onChange(normalizarMeses([...keys].map(mesDeKey)));
+  const sel = new Set(borrador.map(mesKey));
+  const aplicarKeys = (keys: Set<number>) => setBorrador(normalizarMeses([...keys].map(mesDeKey)));
 
   const clicMes = (mm: number, mayus: boolean) => {
     const k = anio * 12 + mm;
@@ -59,6 +70,20 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
     for (let mm = 1; mm <= 12; mm++) { if (marcar) next.add(anio * 12 + mm); else next.delete(anio * 12 + mm); }
     aplicarKeys(next);
   };
+  const keysT = (t: number) => mesesDeTrimestre(anio, t).map(mesKey);
+  const clicTrimestre = (t: number, mayus: boolean) => {
+    const idx = anio * 4 + t - 1;
+    const next = new Set(sel);
+    if (mayus && anclaT.current != null) {
+      const [lo, hi] = [Math.min(anclaT.current, idx), Math.max(anclaT.current, idx)];
+      for (let k = lo * 3 + 1; k <= hi * 3 + 3; k++) next.add(k);
+    } else {
+      const completo = keysT(t).every((k) => next.has(k));
+      for (const k of keysT(t)) { if (completo) next.delete(k); else next.add(k); }
+    }
+    anclaT.current = idx;
+    aplicarKeys(next);
+  };
   const enAnio = [...sel].filter((k) => Math.floor((k - 1) / 12) === anio).length;
 
   return (
@@ -66,16 +91,16 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
       {label && <span className="text-xs text-text-faint">{label}</span>}
       <input
         type="text"
-        value={texto}
+        value={abierto ? resumirMeses(borrador) : texto}
         onChange={(e) => setTexto(e.target.value)}
         onBlur={aplicarTexto}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarTexto(); } }}
         placeholder="mm/aaaa, rangos o varios"
-        aria-label={`${label} — escribe meses o rangos (ej. ene/2026-mar/2026, 07/2026)`}
-        title={errores.length ? `No se pudo leer: ${errores.join(', ')}` : 'Escribe un mes (07/2026), un rango (01/2026-03/2026) o varios separados por coma (ene/2026-mar/2026, 07/2026)'}
+        aria-label={`${label} — escribe meses o rangos o trimestres (ej. T1/2026, ene/2026-mar/2026, 07/2026)`}
+        title={errores.length ? `No se pudo leer: ${errores.join(', ')}` : 'Escribe un mes (07/2026), un rango (01/2026-03/2026) un trimestre (T1/2026) o varios separados por coma (T1/2026, 07/2026)'}
         className={cn('h-9 w-56 rounded-md border bg-bg-elevated px-2 text-sm text-text tabular-nums', errores.length ? 'border-danger' : 'border-border')}
       />
-      <Popover open={abierto} onOpenChange={setAbierto}>
+      <Popover open={abierto} onOpenChange={alAbrir}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -91,6 +116,23 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
             <button type="button" onClick={() => setAnio((a) => a - 1)} className="rounded p-1 hover:bg-bg-inset" aria-label="Año anterior"><ChevronLeft className="size-4" /></button>
             <span className="text-sm font-semibold tabular-nums">{anio}</span>
             <button type="button" onClick={() => setAnio((a) => a + 1)} className="rounded p-1 hover:bg-bg-inset" aria-label="Año siguiente"><ChevronRight className="size-4" /></button>
+          </div>
+          <div className="mb-2 grid grid-cols-4 gap-1.5">
+            {[1, 2, 3, 4].map((t) => {
+              const marcado = keysT(t).every((k) => sel.has(k));
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={marcado}
+                  title={`Trimestre ${t} de ${anio}`}
+                  onClick={(e) => clicTrimestre(t, e.shiftKey)}
+                  className={cn('h-8 rounded-md border text-sm font-semibold', marcado ? 'border-accent bg-accent text-white' : 'border-border hover:bg-bg-inset')}
+                >
+                  T{t}
+                </button>
+              );
+            })}
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {ABREVIATURAS_MES.map((nombre, i) => {
@@ -110,10 +152,11 @@ export function MonthSetFilter({ meses, onChange, label = 'Periodo' }: {
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 text-xs">
             <button type="button" onClick={() => delAnio(enAnio < 12)} className="text-accent hover:underline">{enAnio < 12 ? `Todo ${anio}` : `Quitar ${anio}`}</button>
-            <button type="button" onClick={() => onChange([])} className="text-text-faint hover:text-text">Limpiar</button>
+            <button type="button" onClick={() => { setBorrador([]); emitir([]); }} className="text-text-faint hover:text-text">Limpiar</button>
+            <button type="button" onClick={() => alAbrir(false)} className="rounded-md bg-accent px-3 py-1 font-medium text-white">Aplicar</button>
           </div>
-          <p className="mt-2 text-[11px] text-text-faint">Clic marca o quita un mes · Mayús+clic marca un rango · cambia de año sin perder lo marcado.</p>
-          {meses.length > 0 && <p className="mt-1 text-[11px] text-text-muted">{meses.length} mes(es): {resumen}</p>}
+          <p className="mt-2 text-[11px] text-text-faint">Clic marca o quita un mes o trimestre · Mayús+clic marca un rango · cambia de año sin perder lo marcado.</p>
+          {borrador.length > 0 && <p className="mt-1 text-[11px] text-text-muted">{borrador.length} mes(es): {resumirMeses(borrador)}</p>}
         </PopoverContent>
       </Popover>
       {meses.length > 0 && (

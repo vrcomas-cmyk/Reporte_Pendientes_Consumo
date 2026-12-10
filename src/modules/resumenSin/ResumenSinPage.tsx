@@ -1,10 +1,11 @@
+import { PrecioOfertaTag } from '@/modules/analytics/ui/PrecioOfertaTag';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRssFuenteStore } from '@/store/rssFuenteStore';
 import { Search, AlertTriangle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, SortableTableHead, TableFooter, TableTotalCell } from '@/components/ui/table';
-import { formatNumber, formatCurrency } from '@/lib/utils';
+import { formatNumber } from '@/lib/utils';
 import { exportXlsxMultiSheet, stamp } from '@/lib/exportXlsx';
 import { buildLotesSheet, loteKey } from '@/lib/lotesSheet';
 import { useAnalytics } from '@/modules/analytics/AnalyticsContext';
@@ -29,6 +30,7 @@ import { buildFromResumenSin } from '@/services/solicitudService';
 import { useSolicitarDialog, type LoteOption } from '@/modules/solicitudes/useSolicitarDialog';
 import { SolicitarDialog } from '@/modules/solicitudes/SolicitarDialog';
 import { SolicitarContextMenu } from '@/modules/solicitudes/SolicitarContextMenu';
+import { RowContextMenu } from '@/modules/analytics/ui/RowContextMenu';
 import { useSolicitudStore } from '@/store/solicitudStore';
 import { GerenteSelect } from '@/components/ui/gerente-select';
 import { usePersistedState } from '@/hooks/usePersistedState';
@@ -36,7 +38,7 @@ import { usePendienteBloqueoStore } from '@/store/pendienteBloqueoStore';
 import { useNombresStore, useVistaCentrosStore } from '@/store/nombresStore';
 import { etiquetaCentro } from '@/lib/nombres';
 import { ResumenSinContexto } from './ResumenSinContexto';
-import { ReportPage, PageHeader, ExportButton, FilterBar, FilterSelect, CellLegend, ALTURA_TABLA, SIN_DATOS } from '@/components/layout/report';
+import { ReportPage, PageHeader, ExportButton, FilterBar, FilterSelect, CellLegend, ALTURA_TABLA, SIN_DATOS, PasosAyuda, PASOS_TABLA } from '@/components/layout/report';
 import { SustitutosBadge } from './SustitutosBadge';
 import { indiceSustitutos } from '@/core/invCondicionLibros';
 import { useFaseFacturacion } from '@/modules/analytics/faseFacturacion';
@@ -283,8 +285,6 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
         subtitle={`${formatNumber(sorted.length)} de ${formatNumber(rss.mats.size)} materiales · pivote material × centro · inventario general (1030+1031+1060)`}
         actions={(
           <>
-            <ColumnVisibilityControl columns={columnDefs} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
-            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
             <ExportButton onClick={exportar} />
           </>
         )}
@@ -313,31 +313,34 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
         onClear={clearFilters}
         zoom={<ZoomControl level={zoom.level} setLevel={zoom.setLevel} />}
         chips={pasteCodes.length > 0 ? <PasteCodesChip value={pasteCodes} onChange={setPasteCodes} label="material" /> : undefined}
-        columnFilters={(
+        columnFilters={<ColumnFilterBar columns={filterCols} rows={list} active={quick} onChange={setQuick} />}
+        tools={(
           <>
-            <ColumnFilterBar columns={filterCols} rows={list} active={quick} onChange={setQuick} />
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted" title="Muestra el nombre de cada centro junto al código (los nombres se configuran en Administración → Nombres).">
+            <ColumnVisibilityControl columns={columnDefs} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
+            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
+          </>
+        )}
+        opciones={(
+          <>
+            <label className="flex cursor-pointer items-center gap-1.5" title="Muestra el nombre de cada centro junto al código (los nombres se configuran en Administración → Nombres).">
               <input type="checkbox" checked={mostrarNombres} onChange={(e) => setMostrarNombres(e.target.checked)} className="size-3.5 accent-accent" />
               Mostrar nombres de centro
             </label>
-            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted" title="Muestra u oculta los estados (Quiebre, Exceso, Inmovilizado…) debajo del inventario y el pendiente de cada celda.">
+            <label className="flex cursor-pointer items-center gap-1.5" title="Muestra u oculta los estados (Quiebre, Exceso, Inmovilizado…) debajo del inventario y el pendiente de cada celda.">
               <input type="checkbox" checked={mostrarEstados} onChange={(e) => setMostrarEstados(e.target.checked)} className="size-3.5 accent-accent" />
               Mostrar estados
             </label>
-            <TooltipHint text={`${COBERTURA_HELP.quiebre} · ${COBERTURA_HELP.inmovilizado} · ${COBERTURA_HELP.exceso} · ${COBERTURA_HELP.sano} · ${COBERTURA_HELP.aceptable} · Centro 1031 (hub de distribución) queda excluido de estos estados.`}>
-              <button type="button" className="text-xs text-text-faint underline decoration-dotted underline-offset-2 hover:text-text">¿Qué significa cada estado?</button>
-            </TooltipHint>
-            <CellLegend>Celda = inv. del centro · <span className="text-danger">Pend</span> pendiente · <AlertTriangle className="inline size-3 text-warning" /> lento (≥6m sin mov.)</CellLegend>
           </>
         )}
-      >
+        ayuda={(
+          <PasosAyuda pasos={[...PASOS_TABLA, ['Elegir columnas', '«Columnas» muestra u oculta; «Vistas» guarda tu acomodo con un nombre.'], ['Ver detalle y lotes', 'Clic en el material para su detalle; clic en la cantidad de un centro para el detalle de ese centro.']]}>
+            <CellLegend>Celda = inv. del centro · <span className="text-danger">Pend</span> pendiente · <AlertTriangle className="inline size-3 text-warning" /> lento (≥6m sin mov.)</CellLegend>
+            <CellLegend>{COBERTURA_HELP.quiebre} · {COBERTURA_HELP.inmovilizado} · {COBERTURA_HELP.exceso} · {COBERTURA_HELP.sano} · {COBERTURA_HELP.aceptable} · Centro 1031 (hub de distribución) queda excluido de estos estados.</CellLegend>
+          </PasosAyuda>
+        )}
+        masActivos={[gerente, pendFiltro, lentoFiltro, transitoFiltro, coberturaFiltro].filter(Boolean).length + (disp && modoBloqueo !== 'liberados' ? 1 : 0) + (pasteCodes.length ? 1 : 0)}
+        mas={<>
         <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
-        <FilterSelect
-          value={centroFiltro}
-          onChange={setCentroFiltro}
-          todos="Centro (todos)"
-          options={centrosAll.filter((c) => c !== '1031').map((c) => ({ value: c, label: `Solo Centro ${lblCentro(c)} (+1031)` }))}
-        />
         {disp && (
           <FilterSelect
             value={modoBloqueo === 'liberados' ? '' : modoBloqueo}
@@ -357,6 +360,14 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
           options={[{ value: 'quiebre', label: COBERTURA_LABEL.quiebre }, { value: 'inmovilizado', label: COBERTURA_LABEL.inmovilizado }, { value: 'exceso', label: COBERTURA_LABEL.exceso }, { value: 'sano', label: COBERTURA_LABEL.sano }]}
         />
         <PasteCodesFilter value={pasteCodes} onChange={setPasteCodes} label="material" />
+        </>}
+      >
+        <FilterSelect
+          value={centroFiltro}
+          onChange={setCentroFiltro}
+          todos="Centro (todos)"
+          options={centrosAll.filter((c) => c !== '1031').map((c) => ({ value: c, label: `Solo Centro ${lblCentro(c)} (+1031)` }))}
+        />
       </FilterBar>
 
       <Card className={`${ALTURA_TABLA} shrink-0 overflow-hidden`}>
@@ -384,7 +395,14 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
                 const pendTot = [...mo.centros.values()].reduce((s, co) => s + co.pend, 0);
                 const sustMat = sustitutos?.get(mo.material);
                 return (
-                  <TableRow key={mo.material} ref={measureElement} data-index={vi.index} data-material={mo.material} className={resaltado === mo.material ? 'bg-accent/25! [&>td]:bg-accent/25! outline outline-2 -outline-offset-2 outline-accent' : undefined}>
+                  <RowContextMenu
+                    key={mo.material}
+                    label={mo.material}
+                    onVerDetalle={() => open({ type: 'material', material: mo.material })}
+                    copyItems={[{ label: 'Material', value: mo.material }, { label: 'Descripción', value: mo.desc }]}
+                    parecidos={{ material: mo.material, texto: mo.desc, pendiente: pendTot }}
+                  >
+                  <TableRow ref={measureElement} data-index={vi.index} data-material={mo.material} className={resaltado === mo.material ? 'bg-accent/25! [&>td]:bg-accent/25! outline outline-2 -outline-offset-2 outline-accent' : undefined}>
                     <TableCell><Chip onClick={() => open({ type: 'material', material: mo.material })}>{mo.material}</Chip>{sustMat && (
                       <SustitutosBadge
                         info={sustMat}
@@ -394,7 +412,7 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
                         onQuitarFiltrosEIr={(m) => { clearFilters(); setIrA(m); }}
                         onDetalle={(m) => open({ type: 'material', material: m })}
                       />
-                    )}<div className="text-[11px] text-text-faint max-w-64 truncate">{mo.desc}</div>{a.enrich.matPrecioOferta(mo.material) > 0 && <div className="text-[11px] text-text">Of. {formatCurrency(a.enrich.matPrecioOferta(mo.material))}</div>}</TableCell>
+                    )}<div className="text-[11px] text-text-faint max-w-64 truncate">{mo.desc}</div><PrecioOfertaTag material={mo.material} /></TableCell>
                     <TableCell>{a.enrich.matUm(mo.material) || '—'}</TableCell>
                     <TableCell>{a.enrich.matSector(mo.material) || '—'}<div className="text-[11px] text-text-faint">{a.enrich.matGrupo(mo.material)}</div></TableCell>
                     <TableCell>{disp && !rfTendencia
@@ -435,6 +453,7 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
                           label={`${mo.material} · Centro ${lblCentro(c)}`}
                           onVerDetalle={() => open({ type: 'celda', material: mo.material, centro: c, origen: 'resumenSin', centrosVisibles, lista: listaMateriales })}
                           copyItems={copyItems}
+                          parecidos={{ material: mo.material, texto: mo.desc, pendiente: co.pend }}
                         >
                         <TableCell className="cursor-pointer text-right" onClick={() => open({ type: 'celda', material: mo.material, centro: c, origen: 'resumenSin', centrosVisibles, lista: listaMateriales })}>
                           <Chip onClick={() => open({ type: 'celda', material: mo.material, centro: c, origen: 'resumenSin', centrosVisibles, lista: listaMateriales })}>{formatNumber(ig)}</Chip>
@@ -456,6 +475,7 @@ export function ResumenSinPage({ modo = 'sin' }: ResumenSinPageProps = {}) {
                     <TableCell className="text-right font-medium"><Chip onClick={() => open({ type: 'materialTotales', material: mo.material })}>{formatNumber(invTot)}</Chip></TableCell>
                     <TableCell className="text-right">{pendTot ? <Chip onClick={() => open({ type: 'materialTotales', material: mo.material })}><span className="text-danger">{formatNumber(pendTot)}</span></Chip> : '—'}</TableCell>
                   </TableRow>
+                  </RowContextMenu>
                 );
               })}
               {paddingBottom > 0 && (

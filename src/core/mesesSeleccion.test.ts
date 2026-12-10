@@ -52,7 +52,7 @@ describe('parsearMeses', () => {
 
 describe('resumirMeses', () => {
   it('junta las rachas consecutivas y deja los saltos separados', () => {
-    expect(resumirMeses(['01/2026', '02/2026', '03/2026', '07/2026'])).toBe('ene/2026–mar/2026, jul/2026');
+    expect(resumirMeses(['01/2026', '02/2026', '03/2026', '07/2026'])).toBe('T1/2026, jul/2026');
     expect(resumirMeses(['12/2025', '01/2026'])).toBe('dic/2025, ene/2026');
     expect(resumirMeses(['05/2026'])).toBe('may/2026');
     expect(resumirMeses([])).toBe('');
@@ -67,5 +67,19 @@ describe('normalizarMeses', () => {
   it('ordena cronológicamente y quita repetidos', () => {
     expect(normalizarMeses(['03/2026', '01/2026', '03/2026', '12/2025'])).toEqual(['12/2025', '01/2026', '03/2026']);
     expect(normalizarMeses(['01/2026']).map(mesKey)).toEqual([2026 * 12 + 1]);
+  });
+});
+
+describe('trimestres', () => {
+  it('lee trimestres sueltos y en rango', () => {
+    expect(parsearMeses('T1/2026').meses).toEqual(['01/2026', '02/2026', '03/2026']);
+    expect(parsearMeses('1Q 2026').meses).toEqual(['01/2026', '02/2026', '03/2026']);
+    expect(parsearMeses('Q2/2026-Q3/2026').meses).toEqual(['04/2026', '05/2026', '06/2026', '07/2026', '08/2026', '09/2026']);
+    expect(parsearMeses('T5/2026').errores).toEqual(['T5/2026']);
+  });
+  it('nombra el trimestre completo y su texto se puede volver a leer', () => {
+    const meses = ['01/2026', '02/2026', '03/2026', '07/2026'];
+    expect(resumirMeses(meses)).toBe('T1/2026, jul/2026');
+    expect(parsearMeses(resumirMeses(meses)).meses).toEqual(meses);
   });
 });

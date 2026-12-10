@@ -26,7 +26,7 @@ export function EquipoTable({ rows, onEquipo }: { rows: Fila[]; onEquipo: (desc:
   ));
   return (
     <Tabla
-      titulo="🧪 Rentabilidad por canister / equipo (clic = clientes y bolsas)"
+      titulo="Rentabilidad por canister / equipo (clic = clientes y bolsas)"
       cols={[{ t: 'Equipo' }, { t: 'Clientes con este equipo', num: true }, { t: 'Piezas en comodato', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Bolsas facturadas', num: true }, { t: 'Facturación acumulada', num: true }, { t: 'Margen acumulado', num: true }, { t: 'ROI (veces)', num: true }, { t: '% de margen sobre venta', num: true }]}
       filas={filas}
       cuenta={`${m.size} equipos`}
@@ -52,7 +52,7 @@ export function BolsaTable({ bolsas }: { bolsas: Fila[] }) {
     : [<TableRow key="vacio"><TableCell colSpan={7} className="text-text-muted">Sin facturación de bolsas.</TableCell></TableRow>];
   return (
     <Tabla
-      titulo={<>💧 Facturación por bolsa (consumible) — qué bolsa se vende más <span className="ml-2 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning" title="El ranking viene ya sumado del SQL por bolsa; no se puede recalcular por cliente o equipo.">Excepción: total del libro, no sigue los filtros</span></>}
+      titulo={<>Facturación por bolsa (consumible) — qué bolsa se vende más <span className="ml-2 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning" title="El ranking viene ya sumado del SQL por bolsa; no se puede recalcular por cliente o equipo.">Excepción: total del libro, no sigue los filtros</span></>}
       cols={[{ t: 'Bolsa' }, { t: 'Clientes que la compran', num: true }, { t: 'Bolsas facturadas', num: true }, { t: 'Importe vendido', num: true }, { t: 'Margen total', num: true }, { t: '% de margen', num: true }, { t: 'Precio promedio por bolsa', num: true }]}
       filas={filas}
       cuenta={`${s.length} bolsas`}

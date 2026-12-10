@@ -190,11 +190,6 @@ export function lotesParaAlertas(lotes: InvDetalleRow[], condicionPorMaterial: M
     });
 }
 
-function precioDeMaterial(material: string, invCondicion: InvConsolidadoRow[]): number {
-  const row = invCondicion.find((r) => norm(r.material) === norm(material) && r.precioOferta > 0);
-  return row?.precioOferta ?? 0;
-}
-
 /** Candidatas: lotes que cumplen RN-INV-001 (corta caducidad: <=12 meses o
  * almacén 1032, ver inventoryRules.ts), o cuyo material está clasificado con
  * una condición especial en el inventario por condición — excluye las que ya
@@ -224,7 +219,7 @@ export function buildOportunidadesCandidatas(
       condicion,
       cantidadDisponible: l.cantidadDisp,
       fechaCaducidad: l.fechaCaducidad,
-      precioOferta: l.precioOferta || precioDeMaterial(l.material, invCondicion),
+      precioOferta: l.precioOferta ?? 0,
       diasVigencia: dias,
     });
   }

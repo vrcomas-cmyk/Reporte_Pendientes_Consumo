@@ -11,7 +11,11 @@ import { usePendienteBloqueoStore } from '@/store/pendienteBloqueoStore';
 import { applyCatalogPriceFallback } from '@/core/analysis';
 import { inventarioDesdeDisponibilidad, sugerenciasDesdeSegPedidos } from '@/core/pedidos';
 import { filasResumenDisponibilidad } from '@/core/resumenDisponibilidad';
-import { filasInvCondicion, indiceRevision, lotesDeCondicion, lotesSinLibre, type DetalleLotesCondicion, type EstadosRevision, type Sustitucion, type InvAlmacenCentro } from '@/core/invCondicionLibros';
+import { caducado } from '@/core/ofertaCliente';
+import { CONDICION_CORTA_CADUCIDAD, CONDICION_PNC, filasInvCondicion, indiceRevision, materialesPncCorto, lotesDeCondicion, type LoteCondicion, lotesDeHoja, lotesSinLibre, type LoteHoja, type DetalleLotesCondicion, type EstadosRevision, type Sustitucion, type InvAlmacenCentro } from '@/core/invCondicionLibros';
+import { pidePrecio } from '@/core/reglaCortaCaducidad';
+import { fechaDeCaducidad } from '@/core/precioAutorizado';
+import { useReglaCcStore } from '@/store/reglaCcStore';
 import { hojasDeLibro, usePedidosStore } from '@/store/pedidosStore';
 import { buildAbc, buildAbcPares, type AbcClass, type AbcResult } from '@/core/abc';
 import { estadosConsumoAsync, type IndiceEstados } from '@/core/consumoEstados';
@@ -24,7 +28,9 @@ import { buildPrecioDispersion, type PrecioDispersionEntry } from '@/core/precio
 import { aplicarAjusteCaducidad, indexarAjustes } from '@/core/ajusteCaducidad';
 import { useAjustesCaducidadStore } from '@/store/ajustesCaducidadStore';
 import { usePermissionsStore } from '@/store/permissionsStore';
-import type { AnalysisResult, ConsumoRow, FacMensualCamRow, InvConsolidadoRow, InvDetalleRow, IncrementoCostoRow, ResumenFacRow } from '@/core/types';
+import { esExcluido, hayExcluidos } from '@/core/materialesExcluidos';
+import { useConfigOferta } from '@/services/ofertaClienteConfigService';
+import type { AnalysisResult, ConsumoRow, FacMensualCamRow, InvConsolidadoRow, InvDetalleRow, ResumenFacRow } from '@/core/types';
 
 export interface Analytics {
   result: AnalysisResult | null;
@@ -48,9 +54,13 @@ export interface Analytics {
   revisionLibros: Map<string, string>;
   /** Lotes clasificados como corta caducidad (hoja "Corta caducidad" del libro Inv_Condicion). */
   lotesLibros: InvDetalleRow[];
+  /** Lotes ya caducados con existencia: fuera de todo lo anterior; solo para advertir. */
+  lotesCaducados: LoteCondicion[];
   /** Lotes de la hoja Corta caducidad que cumplen almacén 1032 y/o ≤ 12 meses pero sin libre (en cero o bloqueados); `lotesHojaLibros` = todos los de la hoja. */
   lotesSinLibreLibros: InvDetalleRow[];
   lotesHojaLibros: number;
+  /** Todos los lotes de la hoja Corta caducidad, sean o no de corta caducidad. */
+  lotesTodosLibros: LoteHoja[];
   /** Lotes de las condiciones que no son Corta caducidad (hoy PNC), con las columnas de su hoja, por nombre de condición. */
   detalleLotesLibros: Record<string, DetalleLotesCondicion>;
   /** Relación material → sustituto (hoja Sustituto) para ofrecer en cambio; vacía sin sincronizar. */
@@ -101,11 +111,6 @@ export interface Analytics {
   /** Dispersión de precio unitario vigente entre clientes distintos, por
    * material (ver `core/precios.ts`). Vacía sin Reporte de Consumo. */
   precioDispersion: PrecioDispersionEntry[];
-  /** Filas crudas del Sheet "Incremento de costos" (módulo `/incremento`).
-   * El cálculo de impacto (`buildIncrementoImpacto`) NO vive aquí porque
-   * depende del periodo/filtros elegidos por el usuario en esa página —
-   * mismo patrón que `analisisVentas` en AnalisisPage. */
-  incrementoRows: IncrementoCostoRow[];
   /** Meses distintos presentes en `rf.rows`, ordenados cronológicamente —
    * alimenta el selector de periodo antes de que exista un `PeriodoAnalisis`. */
   mesesDisponibles: string[];
@@ -120,7 +125,6 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const resultGuardado = useDataStore((s) => s.activeAnalysis);
   const result = SOLO_LIBROS ? null : resultGuardado;
   const catalog = useDataStore((s) => s.catalog);
-  const incremento = useDataStore((s) => s.incremento);
 
   // Memos separados por insumo: `buildRF` (~488k filas) solo se recalcula si
   // cambia `resumenFac`, no cuando cambia el catálogo/incremento o cualquier
@@ -248,21 +252,40 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     if (estadoPermisos === 'ok' || estadoPermisos === 'degradado') void useAjustesCaducidadStore.getState().cargar();
   }, [estadoPermisos]);
   const buscarAjusteCad = useMemo(() => indexarAjustes(Object.values(ajustesCad)), [ajustesCad]);
-  const condLibros = useMemo(() => {
+  const reglaCc = useReglaCcStore((st) => st.regla);
+  const condLibrosCrudo = useMemo(() => {
     const hojas = Object.values(hojasSeg).filter((h) => h.libro === 'condicion' || h.libro === 'disponibilidad');
-    if (!hojas.some((h) => h.libro === 'condicion')) return { filas: [] as InvConsolidadoRow[], lotes: [] as InvDetalleRow[], sinLibre: [] as InvDetalleRow[], totalHoja: 0, detalle: {} as Record<string, DetalleLotesCondicion>, sustituciones: [] as Sustitucion[], invRevision: {} as Record<string, InvAlmacenCentro[]>, estadosRevision: new Map<string, EstadosRevision>() };
-    const { filas, lotes, detalle, sustituciones, invRevision, estadosRevision } = filasInvCondicion(hojas, {
+    if (!hojas.some((h) => h.libro === 'condicion')) return { filas: [] as InvConsolidadoRow[], lotes: [] as InvDetalleRow[], sinLibre: [] as InvDetalleRow[], todos: [] as LoteHoja[], totalHoja: 0, detalle: {} as Record<string, DetalleLotesCondicion>, sustituciones: [] as Sustitucion[], invRevision: {} as Record<string, InvAlmacenCentro[]>, estadosRevision: new Map<string, EstadosRevision>(), caducados: [] as LoteCondicion[] };
+    const { filas, lotes, detalle, sustituciones, invRevision, estadosRevision, caducados } = filasInvCondicion(hojas, {
       sectorDe: (m) => enrich.matSector(m),
       grupoDe: (m) => enrich.matGrupo(m),
-      precioDe: (m) => enrich.matPrecioOferta(m),
       ajusteCaducidad: buscarAjusteCad,
     });
-    return { filas, lotes: lotesDeCondicion(lotes), sinLibre: lotesSinLibre(lotes), totalHoja: lotes.length, detalle, sustituciones, invRevision, estadosRevision };
-  }, [hojasSeg, enrich, buscarAjusteCad]);
+    return { filas, lotes: lotesDeCondicion(lotes), sinLibre: lotesSinLibre(lotes), todos: lotesDeHoja(lotes), totalHoja: lotes.length + caducados.length, detalle, sustituciones, invRevision, estadosRevision, caducados };
+    // reglaCc: la clasificación de lotes la lee de memoria; al cambiar hay que reclasificar.
+  }, [hojasSeg, enrich, buscarAjusteCad, reglaCc]);
+  // Marcas propias que no se ofertan: quien no es administrador no las ve en nada de lo derivado de Inv_Condicion (el administrador sí, marcadas aparte).
+  const esAdminDatos = usePermissionsStore((st) => st.perms.isAdmin);
+  const { excluidos } = useConfigOferta();
+  const condLibros = useMemo(() => {
+    if (esAdminDatos || !hayExcluidos(excluidos)) return condLibrosCrudo;
+    const fuera = (m: string) => esExcluido(m, excluidos);
+    const c = condLibrosCrudo;
+    return {
+      ...c,
+      filas: c.filas.filter((x) => !fuera(x.material)), lotes: c.lotes.filter((x) => !fuera(x.material)), sinLibre: c.sinLibre.filter((x) => !fuera(x.material)),
+      todos: c.todos.filter((x) => !fuera((x as { material: string }).material)), caducados: c.caducados.filter((x) => !fuera(x.material)),
+      detalle: Object.fromEntries(Object.entries(c.detalle).map(([k, d]) => [k, { ...d, filas: d.filas.filter((f) => !fuera(f.material)) }])),
+      sustituciones: c.sustituciones.filter((x) => !fuera(x.material) && !fuera(x.sustituto)),
+      invRevision: Object.fromEntries(Object.entries(c.invRevision).filter(([m]) => !fuera(m))),
+      estadosRevision: new Map([...c.estadosRevision].filter(([m]) => !fuera(m))),
+    };
+  }, [condLibrosCrudo, esAdminDatos, excluidos]);
   const revisionLibros = useMemo(() => indiceRevision(condLibros.filas), [condLibros.filas]);
-  const lotesLibros = condLibros.lotes;
   const lotesSinLibreLibros = condLibros.sinLibre;
+  const lotesCaducados = condLibros.caducados;
   const lotesHojaLibros = condLibros.totalHoja;
+  const lotesTodosLibros = condLibros.todos;
   const detalleLotesLibros = condLibros.detalle;
   const sustitucionesLibros = condLibros.sustituciones;
   const invRevisionLibros = condLibros.invRevision;
@@ -273,17 +296,31 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const politicaPrecios = usePreciosStore((st) => st.politica);
   const preciosAutorizados = useMemo<PreciosAutorizados>(
     () => crearPreciosAutorizados(
-      autorizadosVigentes(propuestasPrecios, (m) => enrich.matCosto(m)),
+      autorizadosVigentes(propuestasPrecios),
       (m) => (estadosRevisionLibros.get(m.trim().replace(/\.0+$/, ''))?.estados ?? []).filter((st) => politicaPrecios.condiciones[st]?.incluida),
     ),
-    [propuestasPrecios, politicaPrecios, enrich, estadosRevisionLibros],
+    [propuestasPrecios, politicaPrecios, estadosRevisionLibros],
   );
   // Inv con Condición: una fila por material × condición con SU precio autorizado (condición exacta). Sin autorizar = 0 («-»): el precio viejo de la
   // hoja es de nivel material y se copiaba a todas las condiciones.
-  const invCondicionLibros = useMemo(() => condLibros.filas.map((r) => {
-    const p = preciosAutorizados.precio(r.material, r.condicion) ?? 0;
-    return { ...r, precioOferta: p, importeInventario: p * r.invSuma };
-  }), [condLibros.filas, preciosAutorizados]);
+  const invCondicionLibros = useMemo(() => {
+    const pncCorto = materialesPncCorto(condLibros.detalle[CONDICION_PNC]);
+    const conPrecio = new Set<string>(), soloNormal = new Set<string>();
+    for (const l of condLibros.lotes) (pidePrecio({ material: l.material, lote: l.lote, fecha: fechaDeCaducidad(l.fechaCaducidad) }) ? conPrecio : soloNormal).add(l.material);
+    for (const m of conPrecio) soloNormal.delete(m);
+    return condLibros.filas.map((r) => {
+      const texto = r.condicion === CONDICION_PNC && pncCorto.has(r.material) ? `${r.condicion}/Corta caducidad` : r.condicion;
+      // Corta caducidad cuyos lotes van todos a precio normal: no lleva precio autorizado.
+      const p = r.condicion === CONDICION_CORTA_CADUCIDAD && soloNormal.has(r.material) ? 0 : preciosAutorizados.precio(r.material, texto) ?? 0;
+      return { ...r, precioOferta: p, importeInventario: p * r.invSuma };
+    });
+  }, [condLibros.filas, condLibros.detalle, condLibros.lotes, preciosAutorizados]);
+  // Cada lote lleva SU precio autorizado: así ningún panel toma el de la hoja ni el de otra condición.
+  const lotesConPrecio = useMemo(() => condLibros.lotes.map((l) => {
+    const pide = pidePrecio({ material: l.material, lote: l.lote, fecha: fechaDeCaducidad(l.fechaCaducidad) });
+    return { ...l, precioNormal: !pide, precioOferta: pide ? preciosAutorizados.precio(l.material, CONDICION_CORTA_CADUCIDAD) ?? 0 : 0 };
+  }), [condLibros.lotes, preciosAutorizados]);
+  const lotesLibros = lotesConPrecio;
   const modoBloqueo = usePendienteBloqueoStore((s) => s.modo);
   const rssDisp = useMemo(() => {
     const dispo = hojasDeLibro(hojasSeg, 'disponibilidad')[0];
@@ -300,10 +337,9 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     [inventarioCondicion, invConsolidadoCatalog, catalog],
   );
   const lotes = useMemo(
-    () => [...(catalog?.invDetalle ?? []), ...(lotesCortaCaducidad ?? [])].map((l) => aplicarAjusteCaducidad(l, buscarAjusteCad)),
+    () => [...(catalog?.invDetalle ?? []), ...(lotesCortaCaducidad ?? [])].map((l) => aplicarAjusteCaducidad(l, buscarAjusteCad)).filter((l) => !caducado(l.fechaCaducidad)),
     [catalog, lotesCortaCaducidad, buscarAjusteCad],
   );
-  const incrementoRows = useMemo(() => incremento?.rows ?? [], [incremento]);
 
   // ---- PUENTE a los libros ---------------------------------------------------------------------------------------------------------
   // Sin reporte diario (etapa "solo libros") los módulos que leían `rf`, `bo`, `rss`, `invCondicion`, `lotes`, `abc`, el consumo… los reciben de los
@@ -326,19 +362,19 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
         bo: hayLibros ? boSeg : [],
         boSeg, boPedidos: boSeg, boByKey,
         rss: hayLibros ? rssDisp : null,
-        rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesSinLibreLibros, lotesHojaLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facturacionProgreso: facProgreso, facturacionError: facError, facMensual, facMensualCam, enrich,
+        rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesCaducados, lotesSinLibreLibros, lotesHojaLibros, lotesTodosLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facturacionProgreso: facProgreso, facturacionError: facError, facMensual, facMensualCam, enrich,
         invCondicion: hayLibros ? invCondicionLibros : [], invConsolidadoCatalog, preciosAutorizados, lotes: hayLibros ? lotesLibros : [],
         curmes: hayLibros ? facturacion.rf?.curmes ?? '' : '',
         abc: hayLibros ? facturacion.abc : buildAbc(null),
         precioDispersion: hayLibros ? precioDispersionLibros : [],
-        incrementoRows, mesesDisponibles: hayLibros ? facturacion.meses : [],
+        mesesDisponibles: hayLibros ? facturacion.meses : [],
       };
     }
     return {
-      result, rf, bo, boSeg, boPedidos, boByKey, rss, rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesSinLibreLibros, lotesHojaLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facturacionProgreso: facProgreso, facturacionError: facError, facMensual, facMensualCam, enrich, invCondicion, invConsolidadoCatalog, preciosAutorizados, lotes, curmes: rf?.curmes ?? '', abc, precioDispersion,
-      incrementoRows, mesesDisponibles: mesesDisp,
+      result, rf, bo, boSeg, boPedidos, boByKey, rss, rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesCaducados, lotesSinLibreLibros, lotesHojaLibros, lotesTodosLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facturacionProgreso: facProgreso, facturacionError: facError, facMensual, facMensualCam, enrich, invCondicion, invConsolidadoCatalog, preciosAutorizados, lotes, curmes: rf?.curmes ?? '', abc, precioDispersion,
+      mesesDisponibles: mesesDisp,
     };
-  }, [result, rf, bo, boSeg, boPedidos, boByKey, rss, rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesSinLibreLibros, lotesHojaLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facProgreso, facError, facMensual, facMensualCam, enrich, invCondicion, invConsolidadoCatalog, preciosAutorizados, lotes, abc, precioDispersion, incrementoRows, mesesDisp, resultLibros, precioDispersionLibros]);
+  }, [result, rf, bo, boSeg, boPedidos, boByKey, rss, rssDisp, invCondicionLibros, revisionLibros, lotesLibros, lotesCaducados, lotesSinLibreLibros, lotesHojaLibros, lotesTodosLibros, detalleLotesLibros, sustitucionesLibros, invRevisionLibros, estadosRevisionLibros, facturacion, facturacionCalculando, facProgreso, facError, facMensual, facMensualCam, enrich, invCondicion, invConsolidadoCatalog, preciosAutorizados, lotes, abc, precioDispersion, mesesDisp, resultLibros, precioDispersionLibros]);
 
   return <AnalyticsCtx.Provider value={value}>{children}</AnalyticsCtx.Provider>;
 }

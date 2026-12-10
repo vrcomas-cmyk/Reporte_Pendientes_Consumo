@@ -82,13 +82,13 @@ export function VistaDireccion() {
         </Seccion>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Seccion titulo="🏷️ Facturación por grupo de cliente" hint="(clic filtra)">
+        <Seccion titulo="Facturación por grupo de cliente" hint="(clic filtra)">
           <BarrasH datos={Object.entries(r.grupoFac).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, valor: value, color: COLOR.accent }))} formato={(n) => fmtK(n)} etiqueta="Facturación" onClick={(g) => alternar('grupo', g)} alto={280} />
         </Seccion>
         <Seccion titulo="Inversión vs Margen" hint="(burbuja = facturación)"><BurbujaChart series={bubbles} /></Seccion>
       </div>
       <Tabla
-        titulo="📌 Resumen por estado del equipo (clic para filtrar)"
+        titulo="Resumen por estado del equipo (clic para filtrar)"
         cols={[{ t: 'Estado' }, { t: 'Equipos en comodato', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Facturación acumulada', num: true }, { t: 'Margen acumulado', num: true }, { t: 'ROI (veces)', num: true }]}
         filas={r.stats.map(([s, v]) => (
           <TableRow key={s} className="cursor-pointer" onClick={() => alternar('status', s)}>
@@ -100,7 +100,7 @@ export function VistaDireccion() {
         maxH="max-h-72"
       />
       <Tabla
-        titulo="🏆 Top 15 clientes por facturación (clic = ficha)"
+        titulo="Top 15 clientes por facturación (clic = ficha)"
         cols={[{ t: 'Cliente' }, { t: 'Equipos asignados', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Facturación acumulada', num: true }, { t: 'Margen acumulado', num: true }, { t: 'ROI (veces)', num: true }]}
         filas={r.top.map(([n, v]) => (
           <TableRow key={n} className="cursor-pointer" onClick={() => abrir({ tipo: 'cliente', razon: n })}>
@@ -183,7 +183,7 @@ export function VistaGerencial() {
       </div>
       <EvolucionCard />
       <Tabla
-        titulo="📊 Inversión y margen por recuperabilidad (clic filtra)"
+        titulo="Inversión y margen por recuperabilidad (clic filtra)"
         cols={[{ t: 'Recuperable' }, { t: 'Equipos en comodato', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Margen acumulado', num: true }]}
         filas={r.rec.map(([k, v]) => (
           <TableRow key={k} className="cursor-pointer" onClick={() => alternar('recup', k)}>
@@ -194,7 +194,7 @@ export function VistaGerencial() {
         maxH="max-h-64"
       />
       <Tabla
-        titulo="🔧 Recuperación de equipos — prioridad por ROI"
+        titulo="Recuperación de equipos — prioridad por ROI"
         cols={[{ t: 'Cliente' }, { t: 'Equipo' }, { t: 'Piezas en comodato', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'ROI (veces)', num: true }, { t: 'Margen acumulado', num: true }, { t: 'Días sin compra', num: true }, { t: 'Recuperable' }, { t: 'Acción sugerida' }]}
         filas={r.recupTop.map((d, i) => (
           <TableRow key={i} className="cursor-pointer" onClick={() => abrir({ tipo: 'cliente', razon: t(d, F.razon) })}>
@@ -207,7 +207,7 @@ export function VistaGerencial() {
         maxH="max-h-[28rem]"
       />
       <Tabla
-        titulo="⚠️ Canisters colocados SIN facturar — activar 1er pedido"
+        titulo="Canisters colocados SIN facturar — activar 1er pedido"
         cols={[{ t: 'Cliente' }, { t: 'Equipo' }, { t: 'Piezas en comodato', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Última entrega de comodato' }, { t: 'Frecuencia de entrega (días)', num: true }, { t: 'Acción sugerida' }]}
         filas={ordenarFilas(r.sf, F.razon, 1).map((d, i) => (
           <TableRow key={i} className="cursor-pointer" onClick={() => abrir({ tipo: 'cliente', razon: t(d, F.razon) })}>
@@ -249,7 +249,7 @@ export function VistaComercial() {
         <Kpi label="Carritos (piezas)" value={`${sumCant(rows.filter(esCarrito)).toLocaleString('es-MX')} pzs`} sub={`${rows.filter(esCarrito).length} equipos`} onClick={() => alternar('tipo', 'Carrito')} />
         <Kpi label="Canisters sin facturar" value={rows.filter(sinFacturar).length} sub="por activar" onClick={() => alternar('status', 'Sin compra')} />
       </KpiGrid>
-      <Seccion titulo="🪪 Ficha de cliente">
+      <Seccion titulo="Ficha de cliente">
         <Select value={filtros.cliente} onChange={(ev) => aplicar({ cliente: ev.target.value })} className="max-w-md" aria-label="Cliente">
           <option value="">— Selecciona (o clic en una fila) —</option>
           {clientes.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -282,7 +282,7 @@ export function VistaComercial() {
       </Seccion>
       <EvolucionCard />
       <Tabla
-        titulo="📋 Seguimiento comercial — ordenado por cliente"
+        titulo="Seguimiento comercial — ordenado por cliente"
         cols={cols}
         filas={s.slice(0, 1000).map((d, i) => (
           <TableRow key={i} className="cursor-pointer" onClick={() => abrir({ tipo: 'cliente', razon: t(d, F.razon) })}>

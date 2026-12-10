@@ -32,6 +32,20 @@ export function parsearMes(texto: string): number | null {
   return anio * 12 + mes;
 }
 
+/** Los 3 meses ('mm/aaaa') del trimestre `t` (1-4) de un año. */
+export const mesesDeTrimestre = (anio: number, t: number): string[] => [1, 2, 3].map((i) => mesDeKey(anio * 12 + (t - 1) * 3 + i));
+
+/** Un periodo escrito: un mes o un trimestre ('T1/2026', 'Q1/2026', '1T 2026', '1Q 2026') → [primer, último] mesKey, o null. */
+function parsearPeriodo(texto: string): [number, number] | null {
+  const q = /^(?:[tq]\s*([1-4])|([1-4])\s*[tq])\s*[/\-\s]\s*(\d{4})$/i.exec(String(texto ?? '').trim());
+  if (q) {
+    const ini = parsearMes(`${(Number(q[1] ?? q[2]) - 1) * 3 + 1}/${q[3]}`);
+    return ini == null ? null : [ini, ini + 2];
+  }
+  const k = parsearMes(texto);
+  return k == null ? null : [k, k];
+}
+
 export interface MesesParseados {
   /** 'mm/aaaa' sin repetidos y en orden cronológico. */
   meses: string[];
@@ -39,7 +53,7 @@ export interface MesesParseados {
   errores: string[];
 }
 
-/** Lee lo que se escribe en el filtro: meses sueltos y rangos separados por coma o punto y coma.
+/** Lee lo que se escribe en el filtro: meses o trimestres sueltos y rangos separados por coma o punto y coma.
  *  Rangos: "01/2026-03/2026", "ene/2026 a mar/2026" (también con – o —). Ej.: "ene/2026-mar/2026, 07/2026". */
 export function parsearMeses(texto: string): MesesParseados {
   const claves = new Set<number>();
@@ -47,11 +61,11 @@ export function parsearMeses(texto: string): MesesParseados {
   for (const crudo of String(texto ?? '').split(/[,;]+/)) {
     const parte = crudo.trim();
     if (!parte) continue;
-    const rango = /^(.+?)\s*(?:–|—|\ba\b|-(?=\s*(?:\d{1,2}|[a-zA-Záéíóú]{3,4})\s*[/\-\s.]\s*\d{4}$))\s*(.+)$/i.exec(parte);
-    const [a, b] = rango ? [parsearMes(rango[1] ?? ''), parsearMes(rango[2] ?? '')] : [parsearMes(parte), null];
+    const rango = /^(.+?)\s*(?:–|—|\ba\b|-(?=\s*(?:[tqTQ]\s*[1-4]|[1-4]\s*[tqTQ]|\d{1,2}|[a-zA-Záéíóú]{3,4})\s*[/\-\s.]\s*\d{4}$))\s*(.+)$/i.exec(parte);
+    const [a, b] = rango ? [parsearPeriodo(rango[1] ?? ''), parsearPeriodo(rango[2] ?? '')] : [parsearPeriodo(parte), null];
     if (a == null || (rango && b == null)) { errores.push(parte); continue; }
-    const lo = b == null ? a : Math.min(a, b);
-    const hi = b == null ? a : Math.max(a, b);
+    const lo = b == null ? a[0] : Math.min(a[0], b[0]);
+    const hi = b == null ? a[1] : Math.max(a[1], b[1]);
     if (hi - lo + 1 > MAX_MESES) { errores.push(parte); continue; }
     for (let k = lo; k <= hi; k++) claves.add(k);
   }
@@ -66,7 +80,9 @@ export function resumirMeses(meses: string[]): string {
     let j = i;
     while (j + 1 < ks.length && ks[j + 1] === ks[j] + 1) j++;
     const ini = etiquetaMes(mesDeKey(ks[i]));
-    partes.push(j === i ? ini : j === i + 1 ? `${ini}, ${etiquetaMes(mesDeKey(ks[j]))}` : `${ini}–${etiquetaMes(mesDeKey(ks[j]))}`);
+    // Una racha que es exactamente un trimestre se nombra como tal.
+    const trimestre = j - i === 2 && (ks[i] - 1) % 3 === 0;
+    partes.push(trimestre ? `T${(((ks[i] - 1) % 12) / 3) + 1}/${Math.floor((ks[i] - 1) / 12)}` : j === i ? ini : j === i + 1 ? `${ini}, ${etiquetaMes(mesDeKey(ks[j]))}` : `${ini}–${etiquetaMes(mesDeKey(ks[j]))}`);
     i = j + 1;
   }
   return partes.join(', ');

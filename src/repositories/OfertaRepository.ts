@@ -6,4 +6,5 @@ export interface OfertaRepository {
   listOfertas(): Promise<Oferta[]>;
   addOferta(o: Oferta): Promise<number>;
   updateOferta(id: number, patch: Partial<Oferta>): Promise<void>;
+  deleteOferta(id: number): Promise<void>;
 }

@@ -139,7 +139,7 @@ export function ColumnFilterBar<T>({ columns, rows, active, onChange }: {
       <Popover open={open} onOpenChange={(v) => { if (v) setOpen(true); else closeAndReset(); }}>
         <PopoverTrigger asChild>
           <button type="button" className="inline-flex h-8 items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-2 text-xs font-medium text-accent hover:bg-accent/20">
-            <Plus className="size-3" /> Filtro
+            <Plus className="size-3" /> Filtrar por columna
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-2">

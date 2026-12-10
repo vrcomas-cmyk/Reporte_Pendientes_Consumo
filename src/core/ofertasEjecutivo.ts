@@ -12,7 +12,13 @@ import { estatusDeOferta, resultadoDeEstatus, type EstatusOferta, type Historial
 export const ALMACEN_PEDIDO_INICIAL = '1030';
 
 /** Una línea de la oferta: pedido + cliente + material solicitado + UN lote (o existencia general) ofertable. */
+/** De dónde sale lo ofrecido cuando un mismo lote está en varios centros. */
+export interface Origen { centro: string; almacen: string; cantidad: number }
+export const textoOrigenes = (o: readonly Origen[]): string => o.map((x) => `${x.centro}${x.almacen ? `/${x.almacen}` : ''}: ${x.cantidad}`).join(' · ');
+
 export interface LineaOferta {
+  /** Desglose por centro si el renglón junta varios (el cliente solo ve el total). */
+  origenes?: Origen[];
   ejecutivo: string;
   zona: string;
   pedido: string;

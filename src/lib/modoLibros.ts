@@ -5,7 +5,7 @@
  * Para volver a lo anterior basta ponerlo en `false` (el código de esos módulos y del reporte sigue en el proyecto). */
 export const SOLO_LIBROS = true;
 
-/** Rutas de los módulos que dependían del reporte diario (Panel, Resultados e Historial incluidos: sin reporte no tienen datos). */
-export const RUTAS_RETIRADAS: readonly string[] = ['/sugerencias', '/consumo', '/resumen-sin', '/inventario', '/', '/resultados', '/historial'];
+/** Rutas retiradas: las que dependían del reporte diario (Panel, Resultados, Historial…) y, desde el rediseño de 2026-11, Hoy, Incremento de costos y Comodato vs. facturación. */
+export const RUTAS_RETIRADAS: readonly string[] = ['/sugerencias', '/consumo', '/resumen-sin', '/inventario', '/', '/resultados', '/historial', '/hoy', '/incremento', '/comodato'];
 
 export const rutaRetirada = (to: string): boolean => SOLO_LIBROS && RUTAS_RETIRADAS.includes(to.split('?')[0] ?? to);

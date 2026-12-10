@@ -39,7 +39,7 @@ export function LotePanel({ panel, a, push }: { panel: Extract<Panel, { type: 'l
         principal={{ etiqueta: 'Disponible en el lote', valor: formatNumber(total), sub: `${ubicaciones.length} ubicación(es) centro / almacén` }}
         metricas={[
           { etiqueta: 'Caducidad', valor: cad ? formatFechaCaducidad(cad) : '—', sub: vg ? vg.txt : undefined, tono: vg?.cls === 'rojo' ? 'danger' : vg?.cls === 'amb' ? 'warning' : undefined },
-          { etiqueta: 'Precio del lote', valor: precio ? formatCurrency(precio) : '—' },
+          { etiqueta: 'Precio del lote', valor: precio ? formatCurrency(precio) : ubicaciones.some((l) => l.precioNormal) ? 'Precio normal' : '—' },
           { etiqueta: 'Pendiente BO del material', valor: formatNumber(pendiente), sub: `${sug.length} renglón(es)` },
           { etiqueta: 'Consumo / mes (material)', valor: formatNumber(consumoMes), sub: `${cons.length} cliente(s)` },
         ]}

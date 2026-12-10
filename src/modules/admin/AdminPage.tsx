@@ -4,6 +4,8 @@ import { EnviosTab } from './EnviosTab';
 import { PREFIJO_CFG_ENVIOS } from '@/core/enviosConfig';
 import { ReportPage, PageHeader } from '@/components/layout/report';
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { ReglaCcTab } from './ReglaCcTab';
+import { OfertasClienteTab } from './OfertasClienteTab';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,7 +18,7 @@ import { NAV, NAV_COMPLETO } from '@/components/layout/Sidebar';
 import { RUTAS_RETIRADAS, SOLO_LIBROS } from '@/lib/modoLibros';
 import type { PermissionRow, RoleRow } from '@/core/permissions';
 import {
-  listRoles, createRole, deleteRole, listModules, registrarModulos, listAllowedUsers, inviteUser, setUserRole, removeUser,
+  listRoles, createRole, deleteRole, rolAutorizaPrecios, setRolAutorizaPrecios, listModules, registrarModulos, listAllowedUsers, inviteUser, setUserRole, removeUser,
   listPermissionsFor, setPermission, clearPermission, listConnectors, setConnectorValue,
   type ModuleRow, type AllowedUserRow, type ConnectorRow,
 } from '@/services/permissionsService';
@@ -51,8 +53,12 @@ export function AdminPage() {
           <TabsTrigger value="compatibilidad">Compatibilidad</TabsTrigger>
           <TabsTrigger value="nombres">Nombres</TabsTrigger>
           <TabsTrigger value="filtros">Filtros</TabsTrigger>
+          <TabsTrigger value="cc">Corta caducidad</TabsTrigger>
+          <TabsTrigger value="ofertas-cliente">Ofertas</TabsTrigger>
         </TabsList>
         <TabsContent value="usuarios"><UsuariosTab /></TabsContent>
+        <TabsContent value="cc"><ReglaCcTab /></TabsContent>
+        <TabsContent value="ofertas-cliente"><OfertasClienteTab /></TabsContent>
         <TabsContent value="roles"><PermissionsTab subjectType="role" /></TabsContent>
         <TabsContent value="overrides"><PermissionsTab subjectType="user" /></TabsContent>
         <TabsContent value="datos"><AccesoDatosTab /></TabsContent>
@@ -456,6 +462,23 @@ function PermissionsTab({ subjectType }: { subjectType: 'role' | 'user' }) {
 
   const [confirmDeleteRole, setConfirmDeleteRole] = useState(false);
 
+  const [autoriza, setAutoriza] = useState(false);
+  useEffect(() => {
+    let vigente = true;
+    setAutoriza(false);
+    if (subjectType === 'role' && subjectId) void rolAutorizaPrecios(subjectId).then((v) => { if (vigente) setAutoriza(v); });
+    return () => { vigente = false; };
+  }, [subjectType, subjectId]);
+  const cambiarAutoriza = async (v: boolean) => {
+    try {
+      await setRolAutorizaPrecios(subjectId, v);
+      setAutoriza(v);
+      toast.success('Guardado', v ? 'Este rol puede autorizar precios. Dale también acceso al módulo Precios.' : 'Este rol ya no autoriza precios.');
+    } catch (e) {
+      toast.error('No se pudo guardar', e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const handleDeleteRole = async () => {
     if (!subjectId) return;
     try {
@@ -501,6 +524,12 @@ function PermissionsTab({ subjectType }: { subjectType: 'role' | 'user' }) {
 
         {subjectId && (
           <div className="flex flex-col gap-3">
+            {subjectType === 'role' && (
+              <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm">
+                <input type="checkbox" className="mt-0.5" checked={autoriza} onChange={(e) => void cambiarAutoriza(e.target.checked)} />
+                <span><b>Autoriza precios (director)</b><br /><span className="text-xs text-text-faint">Puede aceptar, ajustar y rechazar los precios enviados, sin ser administrador. Necesita ver el módulo Precios y, para ver márgenes, «Ver costos» en Acceso a datos.</span></span>
+              </label>
+            )}
             {sinRegistrar.length > 0 && (
               <p role="alert" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
                 Estos módulos están en el menú pero <b>no se pudieron registrar en la base</b>, así que todavía no se les puede dar acceso a un rol: <b>{sinRegistrar.join(', ')}</b>.

@@ -1,3 +1,4 @@
+import { claveCodigo } from '@/lib/text';
 // ---------------------------------------------------------------------------
 // facturacionLibros.ts · Facturación desde los LIBROS TRIMESTRALES de Drive ("1Q 2024", "2Q 2024"…) en lugar
 // de las pestañas "Resumen_Fac" y "Fac_Mensual_CAM" del Sheet del reporte. Puro: sin red ni disco.
@@ -89,7 +90,7 @@ const esFilaFac = (f: unknown): f is FilaFac => Array.isArray(f) && f.length >= 
 
 /** Código de material sin el 0 inicial: el libro de ventas vs presupuesto trae `0511010` donde los demás reportes traen `511010`.
  * Solo se quita UN cero y solo si el resto son dígitos (no se toca `0`, ni códigos con letras). */
-export const normalizarMaterial = (m: string): string => m.trim().replace(/^0(\d+)$/, '$1');
+export const normalizarMaterial = (m: string): string => claveCodigo(m);
 
 /** Valida las filas de presupuesto de un bloque (8 campos: 7 de texto y el monto). */
 export function presupuestoDeBloque(rows: unknown): PtoFila[] {

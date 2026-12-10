@@ -24,7 +24,7 @@ export function EvolucionCard() {
   const razonActual = [...razonToCod.entries()].find(([, cod]) => cod === trend.cli)?.[0] ?? '';
   return (
     <Seccion
-      titulo="📈 Evolución mensual — Facturación vs Comodato"
+      titulo="Evolución mensual — Facturación vs Comodato"
       derecha={(
         <div className="flex flex-wrap items-center gap-2">
           <Select value={razonActual} onChange={(ev) => setTrend({ cli: ev.target.value ? razonToCod.get(ev.target.value) ?? '' : '' })} className="w-auto max-w-64" aria-label="Cliente de la gráfica">
@@ -36,7 +36,7 @@ export function EvolucionCard() {
       )}
     >
       <EvolucionChart datos={datos} metric={trend.metric} onMes={(periodo) => abrir({ tipo: 'mes', periodo, cliCod: trend.cli || undefined, metric: trend.metric })} />
-      <p className="mt-1 text-[11px] text-text-faint">💡 Haz clic en un punto de la gráfica para ver qué clientes componen ese mes.</p>
+      <p className="mt-1 text-[11px] text-text-faint">Haz clic en un punto de la gráfica para ver qué clientes componen ese mes.</p>
     </Seccion>
   );
 }

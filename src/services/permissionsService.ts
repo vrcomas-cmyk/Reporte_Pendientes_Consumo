@@ -113,7 +113,39 @@ async function leerPermisosDelServidor(email: string): Promise<EffectivePermissi
   // Role rows first, user-override rows last, so overrides win.
   rows.sort((a, b) => (a.subjectType === b.subjectType ? 0 : a.subjectType === 'user' ? 1 : -1));
 
-  return computeEffectivePermissions(role, rows, datos);
+  const perms = computeEffectivePermissions(role, rows, datos);
+  return (await rolAutorizaPrecios(role.id)) ? { ...perms, autorizaPrecios: true } : perms;
+}
+
+/** Permisos efectivos de otro usuario, leídos igual que los suyos (para «Ver la app como…»; solo el administrador lo usa). */
+export const permisosDeUsuario = (email: string): Promise<EffectivePermissions> => leerPermisosDelServidor(email);
+
+/** Permisos de un ROL tal como los tendría un usuario nuevo con ese rol y sin excepciones propias (para probar un rol antes de asignarlo). Sin zona asignada. */
+export async function permisosDeRol(roleId: string): Promise<EffectivePermissions> {
+  const { data: r, error } = await supabase.from('degasa_roles').select('id, name, is_admin').eq('id', roleId).maybeSingle();
+  if (error || !r) throw error ?? new Error('Rol no encontrado');
+  const role: RoleRow = { id: r.id, name: r.name, isAdmin: r.is_admin };
+  if (role.isAdmin) return computeEffectivePermissions(role, [], DATOS_ABIERTOS);
+  const datos = await getRoleDatos(roleId);
+  const { data: permRows, error: permErr } = await supabase.from('degasa_permissions').select('subject_type, subject_id, module_key, scope, item_key, allowed')
+    .eq('subject_type', 'role').eq('subject_id', roleId);
+  if (permErr) throw permErr;
+  const rows: PermissionRow[] = (permRows ?? []).map((x) => ({ subjectType: 'role', subjectId: x.subject_id, moduleKey: x.module_key, scope: x.scope as 'module' | 'column' | 'detail', itemKey: x.item_key ?? '', allowed: x.allowed }));
+  const perms = computeEffectivePermissions(role, rows, datos);
+  return (await rolAutorizaPrecios(roleId)) ? { ...perms, autorizaPrecios: true } : perms;
+}
+
+/** Consulta aparte y tolerante: sin la migración 0034 nadie más que el administrador autoriza (y no afecta al resto de los permisos). */
+export async function rolAutorizaPrecios(roleId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from('degasa_roles').select('autoriza_precios').eq('id', roleId).maybeSingle();
+    return !error && data?.autoriza_precios === true;
+  } catch { return false; }
+}
+
+export async function setRolAutorizaPrecios(roleId: string, valor: boolean): Promise<void> {
+  const { error } = await supabase.from('degasa_roles').update({ autoriza_precios: valor }).eq('id', roleId);
+  if (error) throw new Error(`${error.message} (¿falta aplicar la migración 0034_rol_autoriza_precios.sql?)`);
 }
 
 export async function listRoles(): Promise<RoleRow[]> {

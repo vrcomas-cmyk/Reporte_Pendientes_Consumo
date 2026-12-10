@@ -1,16 +1,16 @@
-# Graph Report - Reporte_Pendientes_Consumo  (2026-11-23)
+# Graph Report - Reporte_Pendientes_Consumo  (2026-12-09)
 
 ## Corpus Check
-- 743 files · ~877,064 words
+- 815 files · ~911,358 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 6841 nodes · 13700 edges · 400 communities (346 shown, 54 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 492 edges (avg confidence: 0.73)
+- 7203 nodes · 14411 edges · 425 communities (377 shown, 48 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 609 edges (avg confidence: 0.74)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e56096b4`
+- Built from commit: `b314f84e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -89,7 +89,7 @@
 - CeldaPanel.tsx
 - .claude/skills/impeccable/scripts/concept-seed.mjs
 - .opencode/skills/impeccable/scripts/concept-seed.mjs
-- resolveVarRefs
+- politicaPrecios.ts
 - resumenSin.ts
 - renderDesignVisual
 - parseAnyColor
@@ -174,7 +174,7 @@
 - loadContext
 - onAnnotDown
 - analysisWorker.ts
-- resumenDisponibilidad.ts
+- datos/index.ts
 - LocalReportRepository.ts
 - devDependencies
 - readConfig
@@ -222,8 +222,8 @@
 - aggregate_benchmark.py
 - Módulo de Ofertas por Cliente + Mejoras a filtros, Inv Condición e Inventario
 - Scan mode (approach C: auto-extract, then confirm descriptive language)
-- .opencode/skills/impeccable/scripts/context-signals.mjs
-- StatTile.tsx
+- _shared.tsx
+- usuarioCache.test.ts
 - StaticElement
 - @radix-ui/react-popover
 - @radix-ui/react-progress
@@ -234,17 +234,17 @@
 - Hardening Dimensions
 - @radix-ui/react-slot
 - Simplify the Design
-- react-router-dom
-- .opencode/skills/impeccable/scripts/detect-csp.mjs
+- catalogService.ts
+- enviosConfig.ts
 - package.json
 - caducidad.test.ts
-- MaterialHubPanel.tsx
+- envios/usuarioCache.ts
 - SolicitudRepository
 - tailwind-merge
 - DateRangeFilter.tsx
 - Nielsen's 10 Heuristics
 - @tanstack/react-virtual
-- zustand
+- enviosConfig.ts
 - .claude/skills/impeccable/reference/quieter.md
 - incrementoService.ts
 - .claude/skills/impeccable/reference/doctor.md
@@ -254,7 +254,7 @@
 - Apps Script — módulo "Seg. de pedidos"
 - class-variance-authority
 - lucide-react
-- Generate Report
+- ParecidosDialog.tsx
 - @radix-ui/react-dialog
 - @radix-ui/react-popover
 - .opencode/skills/impeccable/reference/polish.md
@@ -265,7 +265,7 @@
 - inventoryRules.ts
 - Generate Combined Critique Report
 - react-dom
-- .claude/skills/impeccable/scripts/lib/staleness-notice.mjs
+- ofertaLotesResumen.ts
 - react-router-dom
 - tailwind-merge
 - @tanstack/react-query
@@ -280,65 +280,71 @@
 - OfertableCell.tsx
 - Common Cognitive Load Violations
 - Operate mode depth (and Read notes)
-- precios.ts
-- Diagnostic Scan
-- reportService.ts
+- PortalOferta.tsx
+- _resolve_color_mode
+- PromedioPeriodoSection.tsx
 - TechnicalDebt.md — Deuda técnica priorizada
 - incrementoService.ts
 - dialog.tsx
 - permissions.ts
 - panelStore.ts
 - sugerencias/columns.ts
-- AccesoDatosTab.tsx
+- analysisWorker.ts
 - Extract Flow
 - Shape
-- lucide-react
-- @radix-ui/react-alert-dialog
+- YearComparisonChart.tsx
+- _resolve_color_mode
 - .claude/skills/impeccable/scripts/live/source-lock.mjs
 - Advanced Mocking with run-code
 - @radix-ui/react-context-menu
-- @radix-ui/react-popover
+- vistaUrl.ts
 - DataFlow.md — De Google Sheets/Supabase a la UI
 - StateFlow.md — Estado, Contexts y qué re-renderiza qué
-- reportService.ts
+- card.tsx
 - Extract Flow
 - Shape
 - @radix-ui/react-slot
-- @radix-ui/react-tooltip
+- Diagnostic Scan
 - sheet.tsx
+- .claude/skills/impeccable/reference/bolder.md
 - tramos.test.ts
 - catalogService.test.ts
 - pedidosStore.ts
 - toastStore.ts
-- react-dom
+- Extract Flow
 - react-router-dom
+- Diagnostic Scan
 - .claude/skills/impeccable/scripts/live/source-search.mjs
+- Generate Report
 - .claude/skills/impeccable/scripts/live/browser-script-parts.mjs
-- tailwind-merge
+- InventarioOfertas.tsx
 - Degasa portal — optimization workflow
 - Android platform
 - Generate Report
-- @tanstack/react-query
-- dialog.tsx
+- .claude/skills/impeccable/reference/bolder.md
+- @radix-ui/react-dialog
+- _resolve_color_mode
 - logError.ts
-- Impeccable Documenter
+- @radix-ui/react-context-menu
 - uiStore.ts
 - r2-presign/index.ts
-- Region map
+- .claude/skills/impeccable/reference/animate.md
+- @radix-ui/react-popover
+- combinacionDe
 - 3. Heal
 - transmisionStore.ts
 - Envíos (Transmisión, DRP y Mercancía sin cargo) — guía de despliegue
-- Operate
-- .opencode/skills/impeccable/scripts/detector/shared/inline-ignores.mjs
-- Persuade and Experience
-- .opencode/skills/impeccable/scripts/live/source-search.mjs
+- proyeccion.ts
+- .claude/skills/impeccable/reference/animate.md
+- Generate Report
+- Adaptation Strategies
 - dialog.tsx
 - nombres.ts
 - faseFacturacion.ts
 - DumbbellChart.tsx
-- Read
+- iOS platform
 - chartColors.ts
-- Command guidance
+- precios.ts
 - mergeRecentMonth.test.ts
 - connectorsService.ts
 - nombresService.ts
@@ -349,16 +355,19 @@
 - nombresStore.ts
 - tilesOcultosStore.ts
 - enviosService.ts
-- Adaptation Strategies
+- FacPorNivel.tsx
+- YearComparisonChart.tsx
 - Heuristics Scoring Guide
 - transmisionService.ts
-- @radix-ui/react-dialog
-- permissionsRegistry.ts
+- ClienteFichaForm.tsx
+- Impeccable Finish Reviewer
+- Diagnostic Scan
 - promedioAcotado.ts
 - fechas.ts
 - supabaseClient.ts
 - scoringWeightsService.ts
 - rssFuenteStore.ts
+- lotesSheet.ts
 - dataStore.ts
 - facFuenteStore.ts
 - gruposExcluidosStore.ts
@@ -368,23 +377,36 @@
 - scoringWeightsStore.ts
 - solicitudStore.ts
 - vite-env.d.ts
-- @radix-ui/react-tabs
-- zustand
+- BuscarParecidosItem.tsx
+- parecidosStore.ts
 - fetchWithTimeout.ts
 - logError.test.ts
 - mensajeEjecutivo.ts
-- recharts
+- .claude/skills/impeccable/reference/bolder.md
 - ABREVIATURAS_MES
 - serieFacturada
+- Visualize: Direction Comps & Asset Production
 - MaterialColocacionPanel.tsx
+- /impeccable hooks
+- Region map
+- Impeccable Documenter
 - @radix-ui/react-scroll-area
+- reglaCcStore.ts
+- @radix-ui/react-context-menu
+- @radix-ui/react-popover
 - react-router-dom
 - @supabase/supabase-js
-- @radix-ui/react-scroll-area
+- @radix-ui/react-progress
+- Operate
 - DateRangeFilter.tsx
-- text.ts
+- sesionLocal.ts
+- Persuade and Experience
+- @radix-ui/react-slot
+- @radix-ui/react-tabs
+- ofertaClienteConfigService.ts
 - GlobalCopyMenu.tsx
 - checkElementMotion
+- react-router-dom
 - mesesSeleccion.ts
 - Path
 - Path
@@ -399,33 +421,33 @@
 - useSort.ts
 
 ## God Nodes (most connected - your core abstractions)
-1. `react` - 183 edges
+1. `react` - 195 edges
 2. `mesKey()` - 92 edges
-3. `k()` - 57 edges
-4. `DesignSystemGenerator` - 48 edges
-5. `Analytics` - 43 edges
-6. `search()` - 40 edges
-7. `t()` - 40 edges
-8. `connectSSE()` - 35 edges
-9. `connectSSE()` - 35 edges
-10. `setLiveState()` - 33 edges
+3. `k()` - 67 edges
+4. `l()` - 49 edges
+5. `DesignSystemGenerator` - 48 edges
+6. `t()` - 46 edges
+7. `o()` - 43 edges
+8. `Analytics` - 43 edges
+9. `search()` - 40 edges
+10. `connectSSE()` - 35 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `beginEditPin()` --indirect_call--> `ev()`  [INFERRED]
   .claude/skills/impeccable/scripts/live-browser.js → src/hooks/useKeybindings.test.ts
+- `buildParamsPanel()` --indirect_call--> `o()`  [INFERRED]
+  .claude/skills/impeccable/scripts/live-browser.js → src/core/envioOfertas.test.ts
 - `buildSveltePropValuesV2()` --indirect_call--> `t()`  [INFERRED]
   .claude/skills/impeccable/scripts/live-browser.js → src/modules/comodato/tablero/piezas.tsx
+- `startScrollTracking()` --indirect_call--> `tick()`  [INFERRED]
+  .claude/skills/impeccable/scripts/live-browser.js → src/components/ui/menuDialog.test.tsx
 - `retryDeclinedAgentTargets()` --indirect_call--> `msg()`  [INFERRED]
   .claude/skills/impeccable/scripts/live-browser.js → src/modules/admin/AccesoDatosTab.tsx
-- `connectSSE()` --indirect_call--> `msg()`  [INFERRED]
-  .claude/skills/impeccable/scripts/live-browser.js → src/modules/admin/AccesoDatosTab.tsx
-- `renderTypeTiles()` --indirect_call--> `t()`  [INFERRED]
-  .claude/skills/impeccable/scripts/live-browser.js → src/modules/comodato/tablero/piezas.tsx
 
 ## Import Cycles
 - None detected.
 
-## Communities (400 total, 54 thin omitted)
+## Communities (425 total, 48 thin omitted)
 
 ### Community 0 - ".claude/skills/impeccable/scripts/detector/rules/checks.mjs"
 Cohesion: 0.07
@@ -433,79 +455,79 @@ Nodes (46): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons
 
 ### Community 1 - ".opencode/skills/impeccable/scripts/live-browser.js"
 Cohesion: 0.03
-Nodes (155): addManualContextText(), applyGlobalBarLabelState(), applyLiveBarPreference(), applyParamDefaults(), applyParamValue(), applyPlaceholderSizingStyles(), applySavedParamValues(), averageRgb01() (+147 more)
+Nodes (146): addManualContextText(), applyGlobalBarLabelState(), applyLiveBarPreference(), applyParamDefaults(), applyParamValue(), applyPlaceholderSizingStyles(), applySavedParamValues(), averageRgb01() (+138 more)
 
 ### Community 2 - ".claude/skills/impeccable/scripts/live-browser.js"
 Cohesion: 0.03
-Nodes (150): addManualContextText(), applyGlobalBarLabelState(), applyParamDefaults(), applyParamValue(), applyPlaceholderSizingStyles(), applySavedParamValues(), averageRgb01(), bufferToBase64() (+142 more)
+Nodes (150): addManualContextText(), applyGlobalBarLabelState(), applyLiveBarPreference(), applyParamDefaults(), applyParamValue(), applyPlaceholderSizingStyles(), applySavedParamValues(), averageRgb01() (+142 more)
 
 ### Community 3 - ".opencode/skills/impeccable/scripts/detector/rules/checks.mjs"
-Cohesion: 0.05
-Nodes (39): Assess Adaptation Challenge, Implement & Verify, 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Diagnostic Scan (+31 more)
+Cohesion: 0.08
+Nodes (45): Abreviaturas, esMayuscula(), normalizarDescripcion(), AsignacionCondicion, claveBase(), claveDe(), claveEtiqueta, etiquetaDe() (+37 more)
 
 ### Community 4 - "react"
 Cohesion: 0.02
-Nodes (37): react, EmptyState, EmptyStateProps, COLORS, ICONS, Badge, BadgeProps, badgeVariants (+29 more)
+Nodes (33): react, EmptyState, EmptyStateProps, COLORS, ICONS, Badge, BadgeProps, badgeVariants (+25 more)
 
 ### Community 5 - ".opencode/skills/impeccable/scripts/context.mjs"
-Cohesion: 0.24
-Nodes (10): inicioDeDia(), sumarMeses(), condicionDeLote(), crearPreciosAutorizados(), fechaDeCaducidad(), normMat(), PrecioAutorizadoEntrada, SIN_PRECIOS_AUTORIZADOS (+2 more)
+Cohesion: 0.07
+Nodes (50): abandonForeignSession(), abandonSupersededGo(), acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), cleanup(), clearHandledWrapperReloadStamp(), clearMountErrorCard(), clearScrollY() (+42 more)
 
 ### Community 6 - ".claude/skills/impeccable/scripts/context.mjs"
-Cohesion: 0.07
-Nodes (43): BuscarAjuste, lotesPncDeDetalle(), ALMACENES_NORMAL, armarFila(), CENTROS_LIBROS, clasificarLote(), COLUMNAS_PNC, condicionesDeMaterial() (+35 more)
+Cohesion: 0.11
+Nodes (36): consFor(), consumoStatus(), sugFor(), CeldaPanel(), CentroNavControl(), ConsumoMaterialPanel(), AccionTotalesMaterial(), ConsumoCostoPrecios() (+28 more)
 
 ### Community 7 - "analisisDirectivo.ts"
-Cohesion: 0.05
-Nodes (61): addTotales(), analisisDirectivo(), AnalisisDirectivoResult, AnioComparado, Cartera, ClienteDeterioro, ClienteMesRow, ClienteMovimiento (+53 more)
+Cohesion: 0.07
+Nodes (55): addTotales(), analisisDirectivo(), AnalisisDirectivoResult, AnioComparado, Cartera, ClienteDeterioro, ClienteMesRow, ClienteMovimiento (+47 more)
 
 ### Community 8 - "ui/index.ts"
 Cohesion: 0.06
-Nodes (47): AbcBadge, CLS, TITLE, ClearFiltersButton(), ClienteOportunidadBadge(), CONDICION_LABEL, ActiveFilter, ColumnFilterBar() (+39 more)
+Nodes (44): AbcBadge, CLS, TITLE, ClearFiltersButton(), ClienteOportunidadBadge(), CONDICION_LABEL, ActiveFilter, ColumnFilterBar() (+36 more)
 
 ### Community 9 - ".claude/skills/impeccable/scripts/detector/browser/injected/index.mjs"
-Cohesion: 0.06
-Nodes (38): ansi_ljust(), _button_outline_text_color(), _detect_page_type(), _filter_anti_patterns_for_mode(), format_ascii_box(), format_markdown(), format_master_md(), format_page_override_md() (+30 more)
+Cohesion: 0.07
+Nodes (42): BuscarAjuste, ALMACENES_NORMAL, armarFila(), CENTROS_LIBROS, clasificarLote(), COLUMNAS_PNC, condicionesDeMaterial(), contextoOfertables (+34 more)
 
 ### Community 10 - ".opencode/skills/impeccable/scripts/detector/browser/injected/index.mjs"
-Cohesion: 0.11
-Nodes (33): abandonForeignSession(), abandonSupersededGo(), abortSvelteComponentInjection(), cleanup(), clearMountErrorCard(), clearScrollY(), componentModuleCandidates(), describeMountFailure() (+25 more)
+Cohesion: 0.09
+Nodes (28): alm(), transitoFor(), invAlmacen1031(), PuntoSolicitar, puntosSolicitarInventario(), ALMACENES_PRINCIPALES, BloqueInv, invAlmacenCentro() (+20 more)
 
 ### Community 11 - "types.ts"
-Cohesion: 0.13
-Nodes (24): ContextoMaterial, LoteOfertable, buildOportunidadesCandidatas(), candidatasSinCobertura(), CONDICION_MAP, condicionDeMaterial(), condicionEfectivaMaterial(), condicionesDisponibles() (+16 more)
+Cohesion: 0.07
+Nodes (42): agruparAlertasPorMaterial(), AlertaColocacion, alertasColocacion(), CATEGORIAS_CONOCIDAS, condicionAceptaValor(), ContextoMaterial, destinatariosParaMaterial(), EvaluacionAceptacion (+34 more)
 
 ### Community 12 - ".claude/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs"
 Cohesion: 0.07
 Nodes (44): _contains_phrase(), _domain_keywords(), _exact_match_diagnostic(), _exact_row_identity(), _file_signature(), _get_bm25(), _legacy_successor_guidance(), _load_csv() (+36 more)
 
 ### Community 13 - "connectSSE"
-Cohesion: 0.06
-Nodes (86): applySavedSessionMeta(), checkpointPayload(), clampVariantIndex(), clearHandled(), clearSession(), closedClipPath(), commitAcceptedVariantToDom(), completeParameterGenerationIfReady() (+78 more)
-
-### Community 14 - "connectSSE"
 Cohesion: 0.05
 Nodes (89): abortSvelteComponentInjection(), applySavedSessionMeta(), checkpointPayload(), clampVariantIndex(), clearHandled(), clearSession(), closedClipPath(), commitAcceptedVariantToDom() (+81 more)
 
+### Community 14 - "connectSSE"
+Cohesion: 0.05
+Nodes (92): abortSvelteComponentInjection(), applySavedSessionMeta(), checkpointPayload(), clampVariantIndex(), clearHandled(), clearSession(), closedClipPath(), commitAcceptedVariantToDom() (+84 more)
+
 ### Community 15 - ".opencode/skills/impeccable/scripts/live-server.mjs"
-Cohesion: 0.17
-Nodes (18): agruparAlertasPorMaterial(), AlertaColocacion, alertasColocacion(), CATEGORIAS_CONOCIDAS, condicionAceptaValor(), destinatariosParaMaterial(), EvaluacionAceptacion, evaluarAceptacion() (+10 more)
+Cohesion: 0.18
+Nodes (12): ESTADOS_OPORTUNIDAD, CONDICION_LABEL, diasRestantes(), OportunidadCard(), PRIORIDAD_DOT, PRIORIDAD_LABEL, CERRADAS, COLUMNAS (+4 more)
 
 ### Community 16 - ".claude/skills/impeccable/scripts/detector/design-system.mjs"
-Cohesion: 0.08
-Nodes (13): apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), Return deterministic mutations and an audit trail; never execute data., Parse the canonical condition -> action-array representation., _validate_action(), read_rows(), split_values() (+5 more)
+Cohesion: 0.09
+Nodes (11): DesignSystemGenerator, Generates design system recommendations from aggregated searches., Load reasoning rules from CSV., TestReasoningMatch, read_rows(), split_values(), style_identities(), TestGeneratedCatalogContract (+3 more)
 
 ### Community 17 - ".claude/skills/impeccable/scripts/detector/detect-antipatterns-browser.js"
 Cohesion: 0.06
-Nodes (29): 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Diagnostic Scan, Recommended Actions, Apply (+21 more)
+Nodes (31): Recommended Actions, Monorepo notes, Opting out of the boot check, Step 1: Run the pass, Step 2: Act by severity, Step 3: Deprecated fields are binding, Step 4: Do not overclaim on truth drift, What this owns, and what it does not (+23 more)
 
 ### Community 18 - ".opencode/skills/impeccable/scripts/detector/design-system.mjs"
-Cohesion: 0.08
-Nodes (39): BOItem, buildBO(), buildBOPorFila(), hasFuente(), keyOf(), EstadoFila, estadosConsumo(), estadosConsumoAsync() (+31 more)
+Cohesion: 0.07
+Nodes (42): AbcResult, BOItem, buildBO(), buildBOPorFila(), hasFuente(), keyOf(), EstadoFila, estadosConsumo() (+34 more)
 
 ### Community 19 - ".claude/skills/impeccable/scripts/live-inject.mjs"
-Cohesion: 0.06
-Nodes (28): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Craft floor, Refuse, Verify (+20 more)
+Cohesion: 0.07
+Nodes (22): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Craft floor, Refuse, Verify (+14 more)
 
 ### Community 20 - ".opencode/skills/impeccable/scripts/live-inject.mjs"
 Cohesion: 0.14
@@ -516,8 +538,8 @@ Cohesion: 0.10
 Nodes (8): _project_row(), Search stack-specific guidelines, search_stack(), _valid_max_results(), _rows(), TestNativeDesktopStackFreshness, _rows(), TestWebStackFreshness
 
 ### Community 22 - ".opencode/skills/impeccable/scripts/detector/detect-antipatterns-browser.js"
-Cohesion: 0.11
-Nodes (15): armarFilas(), armarFilasBase(), compacto, Fila, serie, maskMy(), mesValido(), MonthField() (+7 more)
+Cohesion: 0.16
+Nodes (7): formatCurrency(), armarFilas(), armarFilasBase(), compacto, Fila, serie, TooltipEvol()
 
 ### Community 23 - ".claude/skills/impeccable/scripts/hook-lib.mjs"
 Cohesion: 0.07
@@ -529,15 +551,15 @@ Nodes (60): applyEditing(), beginNewLiveConfiguration(), buildInsertPlaceholderS
 
 ### Community 25 - "setLiveState"
 Cohesion: 0.10
-Nodes (60): applyEditing(), beginNewLiveConfiguration(), buildInsertPlaceholderSnapshotFromDom(), buildLocatorForLeaf(), buildPickedAnchorSnapshot(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure() (+52 more)
+Nodes (58): applyEditing(), beginNewLiveConfiguration(), buildInsertPlaceholderSnapshotFromDom(), buildLocatorForLeaf(), buildPickedAnchorSnapshot(), cancelEditing(), cancelEditingToPicking(), cancelInsertConfigure() (+50 more)
 
 ### Community 26 - ".claude/skills/impeccable/scripts/doctor.mjs"
-Cohesion: 0.07
-Nodes (40): AbcClass, AnalisisFilters, buildClientes(), buildConcentracion(), buildEscenarios(), buildIncrementoImpacto(), buildSerieImpactoMensual(), clasificarRentabilidad() (+32 more)
+Cohesion: 0.10
+Nodes (28): ClienteDetallePanel(), CeldaPeriodo(), CeldaVariacion(), completo(), ControlesAB(), FilaAB, FilaTotalAB(), pctDe() (+20 more)
 
 ### Community 27 - ".opencode/skills/impeccable/scripts/doctor.mjs"
-Cohesion: 0.07
-Nodes (60): alm(), buildConsumoIndex(), consFor(), consumoKey(), consumoSerie(), consumoStatus(), consumoTend(), sugFor() (+52 more)
+Cohesion: 0.11
+Nodes (31): esFilaPrecioNormal(), buildConsumoIndex(), consumoEnrich(), consumoKey(), consumoSerie(), consumoTend(), matchesQuery(), matchesQueryNormalized() (+23 more)
 
 ### Community 28 - "resumenFac.ts"
 Cohesion: 0.10
@@ -548,12 +570,12 @@ Cohesion: 0.08
 Nodes (51): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat(), configureVoiceContext(), expandPageChat() (+43 more)
 
 ### Community 30 - "showToast"
-Cohesion: 0.08
-Nodes (51): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat(), configureVoiceContext(), expandPageChat() (+43 more)
+Cohesion: 0.09
+Nodes (48): armPageChatForTyping(), attachSteerFocusDebug(), attachSteerFocusGuard(), clearSteerAwaitTimer(), clearSteerFocusRecoverTimer(), collapsePageChat(), configureVoiceContext(), expandPageChat() (+40 more)
 
 ### Community 31 - "dependencies"
-Cohesion: 0.07
-Nodes (29): dependencies, clsx, dexie, @duckdb/duckdb-wasm, framer-motion, lucide-react, @radix-ui/react-alert-dialog, @radix-ui/react-progress (+21 more)
+Cohesion: 0.05
+Nodes (41): dependencies, class-variance-authority, clsx, dexie, @duckdb/duckdb-wasm, framer-motion, lucide-react, @radix-ui/react-alert-dialog (+33 more)
 
 ### Community 32 - ".claude/skills/impeccable/scripts/modern-screenshot.umd.js"
 Cohesion: 0.09
@@ -576,24 +598,24 @@ Cohesion: 0.07
 Nodes (53): actionLabel(), applyConfigureBarChrome(), bindConfigureCountPillTooltip(), bindConfigureInlineControlHover(), bindConfigureModifierPillHover(), buildConfigureActionControl(), buildConfigureCountControl(), buildConfigureRow() (+45 more)
 
 ### Community 37 - "AnalyticsContext.tsx"
-Cohesion: 0.18
-Nodes (9): Craft floor, Refuse, Verify, Constraints, Failure modes, Flow, /impeccable hooks, Routing (+1 more)
+Cohesion: 0.15
+Nodes (19): ALMACENES_GENERALES, diasHasta(), esCondicionCortaCaducidad(), evaluarCortaCaducidad(), MotivoCortaCaducidad, ResultadoCortaCaducidad, vigenciaCorta(), diasDeMeses() (+11 more)
 
 ### Community 38 - "SugerenciasPage.tsx"
-Cohesion: 0.13
-Nodes (18): EjecutivoZonaFilter(), ModoEjecutivo, sinAcentos(), OfertableCell(), BORow, COL_FILTRO, diasDesde(), ENCABEZADOS (+10 more)
+Cohesion: 0.12
+Nodes (20): buildSugerenciasColsAgrupado(), buildSugerenciasColsCommon(), EjecutivoZonaFilter(), ModoEjecutivo, sinAcentos(), OfertableCell(), BORow, COL_FILTRO (+12 more)
 
 ### Community 39 - ".claude/skills/impeccable/scripts/live-commit-manual-edits.mjs"
 Cohesion: 0.24
 Nodes (19): actOnAgentTarget(), agentTargetBusyReason(), agentTargetOverlayGone(), agentTargetTaken(), claimAgentTarget(), claimAndActOnAgentTarget(), declineAgentTargetBusy(), declineAgentTargetUnresolvable() (+11 more)
 
 ### Community 40 - ".opencode/skills/impeccable/scripts/live-commit-manual-edits.mjs"
-Cohesion: 0.17
-Nodes (21): acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), clearHandledWrapperReloadStamp(), commitAcceptedSvelteComponentToDom(), deferredRecoverySuperseded(), elementMatchesOriginalMarkup(), ensureAcceptedDomClean(), findAcceptedRuntimeWrappers() (+13 more)
+Cohesion: 0.10
+Nodes (30): combinacionesEncontradas(), EntradaSegmentos, estadisticasDeHistorial(), EstadisticasPrecio, FilaOferta, filasCalculadora(), HistorialPrecio, LoteSeg (+22 more)
 
 ### Community 41 - "mappers.ts"
 Cohesion: 0.10
-Nodes (44): MultiSelect(), DetalleDialog(), DetalleMes(), FichaCanister(), FichaCliente(), Barra, BarrasH(), BurbujaChart() (+36 more)
+Nodes (47): useTablero(), DetalleMes(), FichaCanister(), FichaCliente(), EvolucionCard(), EvolucionMini(), useSerieEvol(), Barra (+39 more)
 
 ### Community 42 - ".claude/skills/impeccable/reference/layout.md"
 Cohesion: 0.13
@@ -601,23 +623,23 @@ Nodes (23): ALIAS, CeldaAutorizado, claveMatCond(), COL, columnasDirector(), Dat
 
 ### Community 43 - ".claude/skills/impeccable/scripts/detector/detect-antipatterns.mjs"
 Cohesion: 0.08
-Nodes (25): Assess Adaptation Challenge, Breakpoints: Content-Driven, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Detect Input Method, Not Just Screen Size, Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Patterns (+17 more)
+Nodes (22): Assess Adaptation Challenge, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Techniques, Mobile Adaptation (Desktop → Mobile), Adaptation Strategies (+14 more)
 
 ### Community 44 - ".claude/skills/impeccable/scripts/lib/impeccable-config.mjs"
 Cohesion: 0.08
 Nodes (23): Component translation rules, Narrative mapping, Pitfalls, Scan mode (approach C: auto-extract, then confirm descriptive language), Schema, Seed mode, Step 1: Find the design assets, Step 1: Route through new-work's workshop (+15 more)
 
 ### Community 45 - ".opencode/skills/impeccable/reference/layout.md"
-Cohesion: 0.10
-Nodes (28): bucketCaducidad, BUCKETS_CADUCIDAD, consumoEnrich(), ejecutivoDeCliente(), matchesQuery(), matchesQueryNormalized(), pickField(), searchNorm() (+20 more)
+Cohesion: 0.20
+Nodes (12): ComparaCostoSustituto(), VEREDICTO, costoMetricaDe(), CostoOcultable(), CostoTile(), useCostoMetrica(), useCostoVisible(), StatTile() (+4 more)
 
 ### Community 46 - ".opencode/skills/impeccable/scripts/detector/detect-antipatterns.mjs"
 Cohesion: 0.08
 Nodes (22): Assess Adaptation Challenge, Content Adaptation, Desktop Adaptation (Mobile → Desktop), Email Adaptation (Web → Email), Implement Adaptations, Layout Adaptation Techniques, Mobile Adaptation (Desktop → Mobile), Adaptation Strategies (+14 more)
 
 ### Community 47 - ".opencode/skills/impeccable/scripts/hook-lib.mjs"
-Cohesion: 0.24
-Nodes (19): actOnAgentTarget(), agentTargetBusyReason(), agentTargetOverlayGone(), agentTargetTaken(), claimAgentTarget(), claimAndActOnAgentTarget(), declineAgentTargetBusy(), declineAgentTargetUnresolvable() (+11 more)
+Cohesion: 0.19
+Nodes (10): clasificarModulosAdmin(), EstadoModuloAdmin, MODULE_COLUMNS, MODULE_DETAILS, ModuloAdmin, ModuloBase, moduloDeRuta(), RegistryItem (+2 more)
 
 ### Community 48 - ".opencode/skills/impeccable/scripts/lib/impeccable-config.mjs"
 Cohesion: 0.08
@@ -633,23 +655,23 @@ Nodes (22): Assess Onboarding Needs, Context Over Ceremony, Contextual Help, Des
 
 ### Community 51 - "_shared.tsx"
 Cohesion: 0.08
-Nodes (45): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildParamsPanel(), buildSteerQueueHint(), cursorForInsertAxis() (+37 more)
+Nodes (45): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildParamsPanel(), buildSteerQueueHint(), designPanelCss() (+37 more)
 
 ### Community 52 - ".claude/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs"
 Cohesion: 0.17
-Nodes (8): PopoverContent, PortalContainerContext, SheetContent, SheetContentProps, SheetDescription, SheetOverlay, SheetTitle, sheetVariants
+Nodes (16): descargarPedido(), ENCABEZADO_PEDIDO, LineaPedido, matrizPedido(), ahorroDe(), Linea, llano(), Material() (+8 more)
 
 ### Community 53 - ".opencode/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs"
-Cohesion: 0.17
-Nodes (9): cn(), formatCompact(), formatCurrency(), formatDelta(), formatFechaCaducidad(), formatNumber(), formatPercent(), MESES_ABR (+1 more)
+Cohesion: 0.21
+Nodes (7): cn(), formatCompact(), formatDelta(), formatFechaCaducidad(), formatNumber(), formatPercent(), MESES_ABR
 
 ### Community 54 - ".opencode/skills/impeccable/scripts/live/svelte-component.mjs"
-Cohesion: 0.17
-Nodes (21): acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), clearHandledWrapperReloadStamp(), commitAcceptedSvelteComponentToDom(), deferredRecoverySuperseded(), elementMatchesOriginalMarkup(), ensureAcceptedDomClean(), findAcceptedRuntimeWrappers() (+13 more)
+Cohesion: 0.10
+Nodes (26): claveCliente(), clientesDelLibro(), CONSUMIBLES_COMODATO, encabezadosUnicos(), FilaFacturacionComodato, hojaAFilas(), HojaTabular, primerDiaDelMes() (+18 more)
 
 ### Community 55 - "scoring.ts"
-Cohesion: 0.14
-Nodes (22): applyPlaceholderDimensions(), beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin(), initAnnotOverlay() (+14 more)
+Cohesion: 0.19
+Nodes (22): actOnAgentTarget(), agentTargetBusyReason(), agentTargetOverlayGone(), agentTargetTaken(), claimAgentTarget(), claimAndActOnAgentTarget(), declineAgentTargetBusy(), declineAgentTargetUnresolvable() (+14 more)
 
 ### Community 56 - "incremento.ts"
 Cohesion: 0.10
@@ -665,7 +687,7 @@ Nodes (20): Animate complex properties, Assess What "Extraordinary" Means Here, 
 
 ### Community 59 - "pedidos.ts"
 Cohesion: 0.13
-Nodes (12): _contrast_ratio(), _derive_dark_palette(), _palette_is_dark(), WCAG relative luminance of a #RRGGBB string, or None if unparseable., True when a colors.csv row's Background is a dark surface., WCAG contrast ratio for two hex colors, or None if either is invalid., Keep product brand tokens while deriving accessible dark surfaces., Pick the highest-ranked palette matching the resolved mode.      Only the dark (+4 more)
+Nodes (8): _palette_is_dark(), True when a colors.csv row's Background is a dark surface., Pick the highest-ranked palette matching the resolved mode.      Only the dark, _select_palette_for_mode(), The exact reproduction from issue #428., TestEndToEndCoherence, TestLuminance, TestPaletteSelection
 
 ### Community 60 - "OportunidadesPage.tsx"
 Cohesion: 0.18
@@ -676,12 +698,12 @@ Cohesion: 0.10
 Nodes (20): Animate complex properties, Assess What "Extraordinary" Means Here, For data-heavy interfaces, For functional UI, For performance-critical UI, For visual/marketing surfaces, Implement with Discipline, Interact with the device (+12 more)
 
 ### Community 62 - "renderDesignVisual"
-Cohesion: 0.11
-Nodes (26): buildFacMensual(), FacMensualFiltro, FacMensualIndex, mesDeKey(), periodo12Cerrados(), preciosPeriodo, promedioPeriodo, rangoDisponible() (+18 more)
+Cohesion: 0.07
+Nodes (49): buildFacMensual(), cantidadesMensuales(), FacMensualFiltro, FacMensualIndex, mesDeKey(), periodo12Cerrados(), preciosPeriodo, promedioPeriodo (+41 more)
 
 ### Community 63 - ".opencode/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs"
-Cohesion: 0.13
-Nodes (22): AmbitoMargen, AMBITOS_MARGEN, arriba2(), calcularPrecioBase(), calcularPrecioOferta(), CasoMargen, CONDICION_DEFECTO, CondicionRevision (+14 more)
+Cohesion: 0.20
+Nodes (11): agruparFac(), claveFacDe(), DispersionMaterial, ETIQUETA_NIVEL_FAC, NivelFac, NodoFac, ORDEN_NIVELES_FAC, OrdenFac (+3 more)
 
 ### Community 64 - ".opencode/skills/impeccable/scripts/hook-admin.mjs"
 Cohesion: 0.11
@@ -700,8 +722,8 @@ Cohesion: 0.14
 Nodes (22): applyPlaceholderDimensions(), beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin(), initAnnotOverlay() (+14 more)
 
 ### Community 68 - ".opencode/skills/impeccable/scripts/live-accept.mjs"
-Cohesion: 0.13
-Nodes (28): agregarFilas(), agregarPresupuesto(), AlmacenesAsignados, almacenPorGrupoCliente(), COLUMNAS_FAC, COLUMNAS_FAC_DIMS, COLUMNAS_FAC_FECHAS, COLUMNAS_FAC_PRECIOS (+20 more)
+Cohesion: 0.14
+Nodes (27): agregarFilas(), agregarPresupuesto(), AlmacenesAsignados, almacenPorGrupoCliente(), COLUMNAS_FAC, COLUMNAS_FAC_DIMS, COLUMNAS_FAC_FECHAS, COLUMNAS_FAC_PRECIOS (+19 more)
 
 ### Community 69 - ".opencode/skills/impeccable/scripts/live/manual-apply.mjs"
 Cohesion: 0.12
@@ -709,27 +731,27 @@ Nodes (16): 1. Read the screenshot (if present), 2. Wrap the element, 3. Load th
 
 ### Community 71 - "CeldaPanel.tsx"
 Cohesion: 0.07
-Nodes (47): ejecutivos, hoy, mapa, b64(), jwt(), COL_FECHA_CAD, COLS_FAC_AJENO, COLS_PEDIDO_AJENO (+39 more)
+Nodes (49): ejecutivos, hoy, mapa, b64(), jwt(), COL_FECHA_CAD, COLS_FAC_AJENO, COLS_PEDIDO_AJENO (+41 more)
 
 ### Community 72 - ".claude/skills/impeccable/scripts/concept-seed.mjs"
-Cohesion: 0.44
-Nodes (8): ABR, etiquetaMes(), mesDeKey(), MesesParseados, normalizarMeses(), parsearMes(), parsearMeses(), resumirMeses()
+Cohesion: 0.17
+Nodes (16): caducadosDe(), filasOfertablesDe(), indiceCaducados, llaveFila(), POR_LOTE, precioDeFilaOferta(), sinVencidos(), sugerenciasDeOpciones() (+8 more)
 
 ### Community 73 - ".opencode/skills/impeccable/scripts/concept-seed.mjs"
-Cohesion: 0.36
-Nodes (7): COLS_CONSUMO, ConsumoPage(), fechaCantCell(), kToMes(), promedioDeFila(), usePromedioModo(), useRangoPeriodo()
+Cohesion: 0.10
+Nodes (26): Analytics, AnalyticsCtx, FACTURACION_VACIA, useAnalytics(), AvisoCaducados(), conFacturacion(), renglonesPorModo(), ClienteConocimientoPanel (+18 more)
 
-### Community 74 - "resolveVarRefs"
-Cohesion: 0.15
-Nodes (13): EnrichIndex, DRP_SHEET_ID, DRP_TOKEN, DRP_WEBHOOK_URL, enviarSolicitudDRP(), buildFromInvDetalle(), buildFromInventarioCentro(), buildFromInventarioMaterial() (+5 more)
+### Community 74 - "politicaPrecios.ts"
+Cohesion: 0.06
+Nodes (39): ansi_ljust(), _button_outline_text_color(), _contrast_ratio(), _derive_dark_palette(), _detect_page_type(), format_ascii_box(), format_markdown(), format_master_md() (+31 more)
 
 ### Community 75 - "resumenSin.ts"
-Cohesion: 0.08
-Nodes (44): ALMACENES_GENERALES, almacenesDeCondicion(), diasHasta(), esCondicionCortaCaducidad(), evaluarCortaCaducidad(), MotivoCortaCaducidad, ResultadoCortaCaducidad, ALM_INV (+36 more)
+Cohesion: 0.06
+Nodes (48): LoteHoja, centroVacio(), FilaCentro, filasPorCentro(), rss, totalCentros(), almacenesDeCondicion(), ALM_INV (+40 more)
 
 ### Community 76 - "renderDesignVisual"
-Cohesion: 0.09
-Nodes (32): computeContexto(), Analytics, AnalyticsCtx, FACTURACION_VACIA, transitoFor(), invAlmacen1031(), PuntoSolicitar, puntosSolicitarInventario() (+24 more)
+Cohesion: 0.36
+Nodes (5): KeybindingEntry, KeyHandler, matchCombo(), ev(), useKeybindings()
 
 ### Community 77 - "parseAnyColor"
 Cohesion: 0.12
@@ -768,8 +790,8 @@ Cohesion: 0.14
 Nodes (13): Animation Performance, Assess Performance Issues, Core Web Vitals Optimization, Cumulative Layout Shift (CLS < 0.1), Interaction to Next Paint (INP < 200ms), Largest Contentful Paint (LCP < 2.5s), Loading Performance, Network Optimization (+5 more)
 
 ### Community 86 - "resolveVarRefs"
-Cohesion: 0.09
-Nodes (40): ABC_THRESHOLDS, AbcClassSummary, AbcEntry, AbcPredicates, AbcResult, buildAbc(), buildAbcPares(), classify() (+32 more)
+Cohesion: 0.19
+Nodes (9): ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, DialogContent, DialogDescription, DialogOverlay, DialogTitle (+1 more)
 
 ### Community 87 - ".opencode/skills/impeccable/reference/live.md"
 Cohesion: 0.25
@@ -784,8 +806,8 @@ Cohesion: 0.14
 Nodes (13): Animation Performance, Assess Performance Issues, Core Web Vitals Optimization, Cumulative Layout Shift (CLS < 0.1), Interaction to Next Paint (INP < 200ms), Largest Contentful Paint (LCP < 2.5s), Loading Performance, Network Optimization (+5 more)
 
 ### Community 90 - "run_loop.py"
-Cohesion: 0.12
-Nodes (41): fecha(), filasInvCondicion(), indexarDisponibilidad(), parsearLotes(), libreReal(), ALIAS_FECHA_CADUCIDAD, ALMACENES_INV, ALMACENES_INV_CENTRO (+33 more)
+Cohesion: 0.10
+Nodes (50): lotesPncDeDetalle(), filasInvCondicion(), indexarDisponibilidad(), opcionesDeOferta(), parsearLotes(), hoja(), libreReal(), agregar() (+42 more)
 
 ### Community 91 - "parseAnyColor"
 Cohesion: 0.15
@@ -796,8 +818,8 @@ Cohesion: 0.15
 Nodes (12): 10. Charts & Data (LOW), 1. Accessibility (CRITICAL), 2. Touch & Interaction (CRITICAL), 3. Performance (HIGH), 4. Style Selection (HIGH), 5. Layout & Responsive (HIGH), 6. Typography & Color (MEDIUM), 7. Animation (MEDIUM) (+4 more)
 
 ### Community 93 - "invCondicionLibros.ts"
-Cohesion: 0.29
-Nodes (7): Audit Health Score, Detailed Findings by Severity, Executive Summary, Generate Report, Patterns & Systemic Issues, Platform Conformance Verdict, Positive Findings
+Cohesion: 0.50
+Nodes (3): SIN_RESTRICCION, useZonaAcceso(), ZonaAcceso
 
 ### Community 94 - "catalogService.ts"
 Cohesion: 0.15
@@ -813,7 +835,7 @@ Nodes (11): Action Summary, Ask the User, Assessment A: Design Review, Assessmen
 
 ### Community 97 - "App.tsx"
 Cohesion: 0.05
-Nodes (34): AdminPage, AnalisisDirectivoPage, AnalisisPage, ClientesPage, ComodatoLibrosPage, ComodatoPage, ComparativoPage, ConsumoPage (+26 more)
+Nodes (34): AdminPage, AnalisisDirectivoPage, AnalisisPage, ClientesPage, ComodatoLibrosPage, ComparativoPage, ConsumoPage, DashboardPage (+26 more)
 
 ### Community 98 - ".claude/skills/impeccable/SKILL.md"
 Cohesion: 0.17
@@ -836,16 +858,16 @@ Cohesion: 0.07
 Nodes (27): Analyzing Benchmark Results, Categories for Suggestions, Guidelines, Guidelines, Inputs, Inputs, Output Format, Post-hoc Analyzer Agent (+19 more)
 
 ### Community 104 - "f"
-Cohesion: 0.11
-Nodes (31): combinacionesEncontradas(), EntradaSegmentos, estadisticasDeHistorial(), EstadisticasPrecio, FilaOferta, filasCalculadora(), HistorialPrecio, LoteSeg (+23 more)
+Cohesion: 0.15
+Nodes (23): consultarVista(), ejecutivosZonaRows(), EntradaComodatoLibros, hoyIso(), materialesRows(), ResultadoComodatoLibros, runComodatoLibros(), arrowRowsToPlain() (+15 more)
 
 ### Community 105 - "oportunidad.ts"
-Cohesion: 0.22
-Nodes (9): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography (+1 more)
+Cohesion: 0.08
+Nodes (17): _filter_anti_patterns_for_mode(), Drop "avoid dark mode" advice once dark mode is the resolved answer., Execute searches across multiple domains., Find matching reasoning rule for a category., Apply reasoning rules to search results., Select best matching result based on priority keywords., Extract results list from search result dict., Generate complete design system recommendation.          variance/motion/densi (+9 more)
 
 ### Community 106 - "repositories/index.ts"
 Cohesion: 0.08
-Nodes (12): IncrementoRepository, catalogRepository, clienteConocimientoRepository, incrementoRepository, ofertaRepository, oportunidadRepository, reglaAceptacionRepository, reportRepository (+4 more)
+Nodes (11): catalogRepository, clienteConocimientoRepository, ofertaRepository, oportunidadRepository, reglaAceptacionRepository, reportRepository, RepositoryBackend, solicitudRepository (+3 more)
 
 ### Community 107 - ".claude/skills/impeccable/scripts/critique-storage.mjs"
 Cohesion: 0.17
@@ -860,8 +882,8 @@ Cohesion: 0.17
 Nodes (11): Accessibility Resilience, Assess Hardening Needs, Edge Cases & Boundary Conditions, Error Handling, Hardening Dimensions, Input Validation & Sanitization, Internationalization (i18n), Performance Resilience (+3 more)
 
 ### Community 110 - ".opencode/skills/impeccable/scripts/live-manual-edit-evidence.mjs"
-Cohesion: 0.06
-Nodes (35): k(), useAnalytics(), conFacturacion(), renglonesPorModo(), ClienteConocimientoPanel, ClientesSinReglaPanel, EXTRA_WIDE, MaterialColocacionPanel (+27 more)
+Cohesion: 0.25
+Nodes (12): claseCumpl(), CumplimientoPresupuesto(), MODOS, pct(), DetalleColaboradorPto(), pct(), ArgsDetalleColaborador, cacheIndice (+4 more)
 
 ### Community 111 - "Responsive Design"
 Cohesion: 0.11
@@ -869,31 +891,31 @@ Nodes (23): generate_html(), main(), Generate HTML report from loop output data.
 
 ### Community 113 - "runHook"
 Cohesion: 0.04
-Nodes (88): applyCatalogPriceFallback(), buildHeatmap(), computeBloqueados(), computeKpis(), condKey(), detectInconsistencies(), topEjecutivos(), topMateriales() (+80 more)
+Nodes (84): applyCatalogPriceFallback(), buildHeatmap(), computeBloqueados(), computeKpis(), condKey(), detectInconsistencies(), monthlyInvoicing(), topEjecutivos() (+76 more)
 
 ### Community 114 - "handleGo"
 Cohesion: 0.24
 Nodes (9): agrupar(), claveDe(), ETIQUETA, NivelPendiente, Nodo, ORDEN, PendientePorNivel(), RenglonPendiente (+1 more)
 
 ### Community 115 - "initGlobalBar"
-Cohesion: 0.05
-Nodes (43): AutorizacionExcel(), ESTADO_TXT, canon(), CapturaPrecios(), leerPegado(), Props, Renglon, AMBITO_TXT (+35 more)
+Cohesion: 0.10
+Nodes (23): aplicarAutorizacion(), cargarPolitica(), ConceptoPrecio, DecisionArchivo, deDb(), enviarPropuestas(), esColumnaFaltante(), EstadoPropuesta (+15 more)
 
 ### Community 116 - ".claude/skills/impeccable/scripts/live/manual-edit-routes.mjs"
-Cohesion: 0.33
-Nodes (7): disp(), filasPorCentros(), ComparacionCosto, compararCosto(), disponibleEnCentros(), esSustituto(), textoCambioCodigo()
+Cohesion: 0.09
+Nodes (37): abandonForeignSession(), abandonSupersededGo(), cleanup(), clearMountErrorCard(), clearScrollY(), componentModuleCandidates(), describeMountFailure(), detectDevServerBase() (+29 more)
 
 ### Community 117 - "Responsive Design"
 Cohesion: 0.18
 Nodes (11): 10. Help and Documentation, 1. Visibility of System Status, 2. Match Between System and Real World, 3. User Control and Freedom, 4. Consistency and Standards, 5. Error Prevention, 6. Recognition Rather Than Recall, 7. Flexibility and Efficiency of Use (+3 more)
 
 ### Community 118 - "collectBrowserFindings"
-Cohesion: 0.25
-Nodes (7): Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich, Step 5: Migrate, Step 6: Document
+Cohesion: 0.21
+Nodes (7): compacto, ResumenSinContexto(), SEG, ResumenSinPage(), ResumenSinPageProps, Props, SustitutosBadge()
 
 ### Community 119 - "handleGo"
-Cohesion: 0.09
-Nodes (30): CodigoEvolPanel(), CeldaPeriodo(), CeldaVariacion(), completo(), ControlesAB(), FilaAB, FilaTotalAB(), pctDe() (+22 more)
+Cohesion: 0.13
+Nodes (21): buscarParecidos(), ClaseMedida, EntradaParecidos, extraerMedida(), jaccard(), MaterialBase, Medida, medidaCercana() (+13 more)
 
 ### Community 120 - "initGlobalBar"
 Cohesion: 0.18
@@ -908,24 +930,24 @@ Cohesion: 0.08
 Nodes (25): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, erasableSyntaxOnly, jsx, lib, module, moduleDetection (+17 more)
 
 ### Community 123 - "facturacionLibrosService.ts"
-Cohesion: 0.10
-Nodes (20): BloqueFac, cargarFacturacionLibros(), datosFacturacionDeTabs(), descargar(), errorDeScript(), EstadoLibro, fetchBloque(), fetchManifiesto() (+12 more)
+Cohesion: 0.14
+Nodes (17): BloqueFac, cargarFacturacionLibros(), datosFacturacionDeTabs(), descargar(), descartesSync, errorDeScript(), EstadoLibro, fetchBloque() (+9 more)
 
 ### Community 124 - "AppShell.tsx"
-Cohesion: 0.09
-Nodes (17): ErrorBoundary, Props, State, ADMIN_NAV_ITEM, NAV, NAV_COMPLETO, NAV_GROUPS, NAV_GROUPS_TODOS (+9 more)
+Cohesion: 0.07
+Nodes (26): AppShell(), ErrorBoundary, Props, State, ADMIN_NAV_ITEM, NAV, NAV_COMPLETO, NAV_GROUPS (+18 more)
 
 ### Community 125 - "index.tsx"
-Cohesion: 0.08
-Nodes (8): BANDA_CLS, EstadoBanda, ICONO_CLS, MetricaKpi, PRINCIPAL_TONO, SegmentoKpi, SIN_DATOS, TONO_CLS
+Cohesion: 0.07
+Nodes (11): BANDA_CLS, EstadoBanda, FilterBar(), ICONO_CLS, MetricaKpi, PASOS_TABLA, PRINCIPAL_TONO, SegmentoKpi (+3 more)
 
 ### Community 126 - "buildBO.ts"
 Cohesion: 0.08
-Nodes (47): agentHasWorkInFlight(), agentStatusText(), applyLiveBarPreference(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildParamsPanel(), buildSteerQueueHint() (+39 more)
+Nodes (47): agentHasWorkInFlight(), agentStatusText(), barPaletteForTheme(), brandMarkSvg(), buildDesignHeader(), buildParamsPanel(), buildSteerQueueHint(), cursorForInsertAxis() (+39 more)
 
 ### Community 127 - "matchingOfertas.ts"
 Cohesion: 0.25
-Nodes (12): claseCumpl(), CumplimientoPresupuesto(), MODOS, pct(), DetalleColaboradorPto(), pct(), ArgsDetalleColaborador, cacheIndice (+4 more)
+Nodes (6): ClienteRow, ClientesTab(), CONDICION_LABEL, ESTADO_LABEL, CargaMasivaDialog(), DestinatarioLite
 
 ### Community 128 - "pedidosService.ts"
 Cohesion: 0.18
@@ -948,12 +970,12 @@ Cohesion: 0.19
 Nodes (24): clearStoredManualApplyState(), fetchPendingCount(), handleManualEditActivity(), hidePendingApplyDock(), manualApplyLoadingText(), manualApplyStateKey(), manualEditEventForCurrentPage(), numberOrNull() (+16 more)
 
 ### Community 133 - ".opencode/skills/impeccable/scripts/live/insert-ui.mjs"
-Cohesion: 0.25
-Nodes (6): ClienteRow, ClientesTab(), CONDICION_LABEL, ESTADO_LABEL, CargaMasivaDialog(), DestinatarioLite
+Cohesion: 0.18
+Nodes (13): bucketCaducidad, BUCKETS_CADUCIDAD, ejecutivoDeCliente(), CENTROS_FILTRABLES, CentrosFiltroBar(), ALCANCE_PILL, CaducidadPill(), diasA() (+5 more)
 
 ### Community 134 - "comodatoService.ts"
-Cohesion: 0.06
-Nodes (58): xlsx, exportarParaDirector(), leerArchivoDirector(), archivoDelDirector(), datos, exportXlsx(), exportXlsxMultiSheet(), libroDeHojas() (+50 more)
+Cohesion: 0.32
+Nodes (11): API_URL, authHeader(), consultarJob(), descargarReporteComoArchivo(), esperarJob(), fetchApi(), GenerarReporteFiles, GenerarReporteFlags (+3 more)
 
 ### Community 135 - ".claude/skills/impeccable/reference/onboard.md"
 Cohesion: 0.18
@@ -968,8 +990,8 @@ Cohesion: 0.11
 Nodes (14): F, Conn, Db, DIST, filas, hoy, iso(), leer() (+6 more)
 
 ### Community 138 - "InventarioPage.tsx"
-Cohesion: 0.11
-Nodes (20): InventarioPage(), InventarioPageProps, LoteFila, LotePorVencer, readAdmin(), readHidden(), rowKey(), writeAdmin() (+12 more)
+Cohesion: 0.15
+Nodes (7): FacturacionLibroRow, FacturacionMetaRow, DerivadosFac, getIdsLibrosFacturacion(), getLibrosFacturacionDeAUno(), getMetaLibrosFacturacion(), MetaDerivados
 
 ### Community 139 - "ClienteDetallePanel.tsx"
 Cohesion: 0.24
@@ -981,15 +1003,15 @@ Nodes (5): ClienteConocimientoRepository, LocalClienteConocimientoRepository, cu
 
 ### Community 141 - "OportunidadRepository"
 Cohesion: 0.11
-Nodes (6): db, LocalOportunidadRepository, OportunidadRepository, currentEmail(), rowToOportunidad(), SupabaseOportunidadRepository
+Nodes (5): LocalOportunidadRepository, OportunidadRepository, currentEmail(), rowToOportunidad(), SupabaseOportunidadRepository
 
 ### Community 142 - "ReportRepository"
 Cohesion: 0.18
 Nodes (10): Assess Current State, Color Refinement, Composition Refinement, Motion Reduction, Plan Refinement, Refine the Design, Simplification, Verify Quality (+2 more)
 
 ### Community 143 - "collectVisualContrastCandidates"
-Cohesion: 0.17
-Nodes (21): aceptacionesPrevias(), AceptacionPrevia, agruparPorEjecutivo(), almacenDestinoPedido(), cambioDeEstatus(), lineasOfertaPorPedido(), llaveDeLinea(), llaveOferta() (+13 more)
+Cohesion: 0.10
+Nodes (31): AlertaDeLinea, COLUMNAS_OFERTA, filasDeLinea(), matrizOferta(), TEXTO_INSTRUCCIONES_OFERTA, aceptacionesPrevias(), AceptacionPrevia, agruparPorEjecutivo() (+23 more)
 
 ### Community 144 - "resolveLengthPx"
 Cohesion: 0.20
@@ -1004,8 +1026,8 @@ Cohesion: 0.16
 Nodes (14): AnalisisDirectivoPage(), anioDe(), ComparativoTable(), deltaTone(), ESTADO_TXT, pct(), pctTxt(), PorEjecutivo() (+6 more)
 
 ### Community 147 - "syncEditBadgeHitProxies"
-Cohesion: 0.11
-Nodes (12): DesignSystemGenerator, Generates design system recommendations from aggregated searches., Load reasoning rules from CSV., Execute searches across multiple domains., Find matching reasoning rule for a category., Apply reasoning rules to search results., Select best matching result based on priority keywords., Extract results list from search result dict. (+4 more)
+Cohesion: 0.17
+Nodes (17): AjusteCaducidad, aplicarAjusteCaducidad(), claveAjuste(), fechaIsoValida(), fechaLocalDeIso(), indexarAjustes(), buscar(), codigoComparable() (+9 more)
 
 ### Community 148 - "filterFindings"
 Cohesion: 0.33
@@ -1032,12 +1054,12 @@ Cohesion: 0.20
 Nodes (10): Design Health Score, Design Specificity Verdict, Generate Combined Critique Report, Minor Observations, Overall Impression, Persona Red Flags, Priority Issues, Questions to Consider (+2 more)
 
 ### Community 154 - "resolveLengthPx"
-Cohesion: 0.15
-Nodes (15): agruparFac(), claveFacDe(), DispersionMaterial, ETIQUETA_NIVEL_FAC, NivelFac, NodoFac, ORDEN_NIVELES_FAC, OrdenFac (+7 more)
+Cohesion: 0.21
+Nodes (12): APPSCRIPT_TABS, APPSCRIPT_URL_ENV, CatalogCheckResult, CatalogSyncMeta, checkForCatalogUpdate(), fetchAppScriptTab(), fetchAppScriptTabOnce(), fetchCatalogMeta() (+4 more)
 
 ### Community 155 - "Browser Session Management"
-Cohesion: 0.29
-Nodes (6): Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle
+Cohesion: 0.14
+Nodes (14): HubLinks(), estadoLote(), InventarioCentros(), meses(), num(), MaterialesRelacionados(), Relacionado, ScoreBar() (+6 more)
 
 ### Community 156 - "loadContext"
 Cohesion: 0.20
@@ -1051,9 +1073,9 @@ Nodes (7): impeccable script, check_download(), fetch_url(), hash_file(), probe_
 Cohesion: 0.16
 Nodes (7): LocalTrasladoRepository, aColumnas(), currentEmail(), rowToTraslado(), SupabaseTrasladoRepository, texto(), TrasladoRepository
 
-### Community 159 - "resumenDisponibilidad.ts"
-Cohesion: 0.18
-Nodes (16): centroDeFacturacion(), colador, compararClienteMaterial(), consumoDesdeResumenFac(), consumoDesdeResumenFacAsync(), consumoDesdeResumenFacGen(), ejecutivoActual(), Grupo (+8 more)
+### Community 159 - "datos/index.ts"
+Cohesion: 0.17
+Nodes (21): acceptedDomAlreadyClean(), applyOriginalAttrsToSvelteAnchor(), clearHandledWrapperReloadStamp(), commitAcceptedSvelteComponentToDom(), deferredRecoverySuperseded(), elementMatchesOriginalMarkup(), ensureAcceptedDomClean(), findAcceptedRuntimeWrappers() (+13 more)
 
 ### Community 160 - "LocalReportRepository.ts"
 Cohesion: 0.18
@@ -1064,44 +1086,44 @@ Cohesion: 0.11
 Nodes (19): devDependencies, happy-dom, oxlint, @types/node, @types/react, @types/react-dom, typescript, vite (+11 more)
 
 ### Community 162 - "readConfig"
-Cohesion: 0.19
-Nodes (13): APPSCRIPT_TABS, APPSCRIPT_URL_ENV, CatalogCheckResult, CatalogSyncMeta, checkForCatalogUpdate(), fetchAppScriptTab(), fetchAppScriptTabOnce(), fetchCatalogMeta() (+5 more)
+Cohesion: 0.60
+Nodes (3): abreviarCondiciones(), corta(), CORTAS
 
 ### Community 163 - "table.tsx"
 Cohesion: 0.10
 Nodes (17): react, react, ResizeHandle(), SortableTableHead, SortableTableHeadProps, SortDir, Table, TableBody (+9 more)
 
 ### Community 164 - "db.ts"
-Cohesion: 0.07
-Nodes (13): DegasaDb, FacDerivadoRow, FacturacionLibroRow, FacturacionMetaRow, FuentePedidosRow, PedidosCacheRow, SheetsCacheRow, SnapshotRow (+5 more)
+Cohesion: 0.11
+Nodes (7): db, DegasaDb, FacDerivadoRow, FuentePedidosRow, PedidosCacheRow, SheetsCacheRow, SnapshotRow
 
 ### Community 165 - "reportGeneratorService.ts"
 Cohesion: 0.24
 Nodes (7): AuthStatus, BACKOFF_MS, borrarCache(), consultarAllowed(), esperar(), Resultado, useAuth()
 
 ### Community 166 - ".claude/skills/impeccable/reference/bolder.md"
-Cohesion: 0.21
-Nodes (7): _query_wants_dark(), True when a styles.csv row describes itself as dark-first., True when the query explicitly asks for a dark theme., Resolve the mode the rest of the output has to agree with., _resolve_color_mode(), _style_is_dark_primary(), TestModeResolution
+Cohesion: 0.11
+Nodes (23): Aviso, Envio, estadoEnvio, ExtraLinea, LineaEnvio, nombreDestinatario(), nuevaClave(), ofertasParaEnvio() (+15 more)
 
 ### Community 167 - "db"
-Cohesion: 0.16
+Cohesion: 0.13
 Nodes (6): LocalOfertaRepository, OfertaRepository, columnasModulo(), currentEmail(), rowToOferta(), SupabaseOfertaRepository
 
 ### Community 168 - "permissionsService.ts"
-Cohesion: 0.06
-Nodes (22): AllowedUserRow, BACKOFF_PERMISOS_MS, borrarCachePermisos(), estado, SIN_ESPERA, ConnectorRow, datosDeRol(), DatosRolBD (+14 more)
+Cohesion: 0.05
+Nodes (26): AllowedUserRow, BACKOFF_PERMISOS_MS, borrarCachePermisos(), estado, SIN_ESPERA, ConnectorRow, datosDeRol(), DatosRolBD (+18 more)
 
 ### Community 169 - "loadContext"
-Cohesion: 0.18
-Nodes (4): NombresTab(), EnviosTab(), EstadoLibro, Modo
+Cohesion: 0.15
+Nodes (6): NombresTab(), EnviosTab(), EstadoLibro, Modo, OfertasClienteTab(), ReglaCcTab()
 
 ### Community 170 - "Responsive Design"
 Cohesion: 0.22
 Nodes (9): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigation, 4. The Jargon Barrier, 5. The Visual Noise Floor, 6. The Inconsistent Pattern, 7. The Multi-Task Demand, 8. The Context Switch (+1 more)
 
 ### Community 171 - "Test generation (plan → generate → heal)"
-Cohesion: 0.40
-Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
+Cohesion: 0.17
+Nodes (8): PopoverContent, PortalContainerContext, SheetContent, SheetContentProps, SheetDescription, SheetOverlay, SheetTitle, sheetVariants
 
 ### Community 172 - "Tracing"
 Cohesion: 0.10
@@ -1124,8 +1146,8 @@ Cohesion: 0.22
 Nodes (9): 1. The Wall of Options, 2. The Memory Bridge, 3. The Hidden Navigation, 4. The Jargon Barrier, 5. The Visual Noise Floor, 6. The Inconsistent Pattern, 7. The Multi-Task Demand, 8. The Context Switch (+1 more)
 
 ### Community 177 - ".claude/skills/impeccable/scripts/serve-question.mjs"
-Cohesion: 0.21
-Nodes (7): compacto, ResumenSinContexto(), SEG, ResumenSinPage(), ResumenSinPageProps, Props, SustitutosBadge()
+Cohesion: 0.14
+Nodes (22): applyPlaceholderDimensions(), beginEditPin(), buildAnnotationsForCapture(), buildPinElement(), cancelEditingPin(), clampPlaceholderSize(), finalizeEditingPin(), initAnnotOverlay() (+14 more)
 
 ### Community 178 - ".opencode/skills/impeccable/reference/animate.md"
 Cohesion: 0.12
@@ -1144,8 +1166,8 @@ Cohesion: 0.12
 Nodes (15): plugins, rules, no-floating-promises, react/exhaustive-deps, react/jsx-key, react/no-array-index-key, react/only-export-components, react/rules-of-hooks (+7 more)
 
 ### Community 182 - "IncrementoPage.tsx"
-Cohesion: 0.17
-Nodes (14): COLS_INCREMENTO, anioAnteriorCompleto(), anioEnCurso(), EMPTY_MATERIALES, FILTROS_VACIOS, FLAG_LABEL, IncrementoFiltersState, IncrementoPage() (+6 more)
+Cohesion: 0.20
+Nodes (9): "Colaboradores" en Análisis directivo, DRP → Operaciones (#5), Ofertas: flujo y mensajes (#17, #18), Otros pendientes detectados, Precios de oferta que no salen en la ficha (#15), Presupuesto en la gráfica de Inventario disponible (#6), Rediseño: pendientes por revisar, Regla de Inventario disponible (#19) (+1 more)
 
 ### Community 183 - "Generate Report"
 Cohesion: 0.29
@@ -1172,8 +1194,8 @@ Cohesion: 0.52
 Nodes (6): globToRegex(), matchesScope(), normalizeIgnoreRule(), normalizeIgnoreValue(), pageCandidates(), resolveDetectIgnores()
 
 ### Community 189 - ".opencode/skills/impeccable/reference/bolder.md"
-Cohesion: 0.21
-Nodes (6): buildRiesgoCaducidad(), RiesgoCaducidadMes, RiesgoCaducidadOptions, conDemandaSet, toLocalStartOfDay(), InvDetalleRow
+Cohesion: 0.20
+Nodes (13): AlcanceOferta, Candidato, candidatosConSustitutos(), candidatosDeMaterial(), cantidadSugerida(), construirCandidato(), CtxCandidatos, loteAplicaACandidato() (+5 more)
 
 ### Community 190 - ".claude/skills/impeccable/reference/optimize.md"
 Cohesion: 0.25
@@ -1185,7 +1207,7 @@ Nodes (7): 1. Qué es, 2. Stack, 3. Capas del código (`src/`), 4. Flujo de arra
 
 ### Community 192 - ".claude/skills/impeccable/scripts/live/event-validation.mjs"
 Cohesion: 0.10
-Nodes (31): Agg, agregarSerie(), claveMat(), compararPeriodos(), desplazarMes(), desplazarPeriodo(), Extremo, extremosCache (+23 more)
+Nodes (33): Agg, agregarSerie(), claveMat(), compararPeriodos(), desplazarMes(), desplazarPeriodo(), Extremo, extremosCache (+25 more)
 
 ### Community 193 - "Browser Automation with playwright-cli"
 Cohesion: 0.13
@@ -1207,21 +1229,29 @@ Nodes (8): 1. Impatient Power User: "Alex", 2. Confused First-Timer: "Jordan", 3
 Cohesion: 0.23
 Nodes (9): capturarClicDerecho(), CLICK_COPY_VACIO, ClickCopy, DocConCaret, extraerToken(), norm(), PARAR, textoDeBloque() (+1 more)
 
+### Community 198 - "LocalReportRepository"
+Cohesion: 0.16
+Nodes (11): ClientesMesInner(), ClientesMesPanel(), Fila, gposCache, gposPorDest(), MesClientesFiltroPanel(), precioDe(), rebanadas() (+3 more)
+
 ### Community 199 - "Scan mode (approach C: auto-extract, then confirm descriptive language)"
-Cohesion: 0.22
-Nodes (9): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography (+1 more)
+Cohesion: 0.27
+Nodes (13): cancelled, firstRowHeaders(), fixRange(), handleBuildFromSheets(), handleParseCatalog(), handleProcessReport(), post(), progress() (+5 more)
 
 ### Community 200 - "checkQuality"
 Cohesion: 0.50
 Nodes (4): leer(), PendienteBloqueoState, usePendienteBloqueoStore, VALIDOS
 
+### Community 201 - "limitador.ts"
+Cohesion: 0.38
+Nodes (4): crearLimitador(), crearLimitadorAdaptativo(), LimitadorAdaptativo, limitadorAppsScript
+
 ### Community 202 - ".claude/skills/impeccable/scripts/pin.mjs"
 Cohesion: 0.10
-Nodes (6): LocalReportRepository, rehydrateRaw(), ROLE_TO_TAB, zipOne(), ReportRepository, getAllCachedTabs()
+Nodes (7): LocalReportRepository, rehydrateRaw(), ROLE_TO_TAB, zipOne(), ReportRepository, getAllCachedTabs(), colaLogs
 
 ### Community 203 - "Running Custom Playwright Code"
-Cohesion: 0.27
-Nodes (11): filasOfertablesDe(), llaveFila(), POR_LOTE, sugerenciasDeOpciones(), CENTROS_FILTRABLES, CentrosFiltroBar(), LotesOfertablesSection(), OpcionesOfertaSection() (+3 more)
+Cohesion: 0.17
+Nodes (11): AvisoFila(), AvisosOfertas(), CLASE, fecha(), CarritoOferta(), Caducidad(), dmy(), InventarioOfertas() (+3 more)
 
 ### Community 204 - "aggregate_benchmark.py"
 Cohesion: 0.14
@@ -1235,29 +1265,29 @@ Nodes (6): Checks, in order, Disposition, Impeccable Finish Reviewer, Input Cont
 Cohesion: 0.29
 Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contract, Output Contract, Workflow
 
-### Community 207 - ".opencode/skills/impeccable/scripts/context-signals.mjs"
-Cohesion: 0.18
-Nodes (12): ESTADOS_OPORTUNIDAD, CONDICION_LABEL, diasRestantes(), OportunidadCard(), PRIORIDAD_DOT, PRIORIDAD_LABEL, CERRADAS, COLUMNAS (+4 more)
+### Community 207 - "_shared.tsx"
+Cohesion: 0.36
+Nodes (6): avisoRastro(), clave(), LineaOfrecida, PedidoAbierto, Rastro, rastroPorMaterial()
 
-### Community 208 - "StatTile.tsx"
-Cohesion: 0.19
-Nodes (7): PrepararTrasladoDialog(), CLASE, etiqueta(), SeguimientoOfertas(), CLASE, ETIQUETA_CORTA, Traslados()
+### Community 208 - "usuarioCache.test.ts"
+Cohesion: 0.15
+Nodes (12): aPares(), computeEffectivePermissions(), DATOS_ABIERTOS, DatosUsuario, dePares(), deserializarPermisos(), EffectivePermissions, PermisosSerializados (+4 more)
 
 ### Community 209 - "StaticElement"
 Cohesion: 0.29
 Nodes (7): Cognitive Load Assessment, Cognitive Load Checklist, Extraneous Load: Bad Design, Germane Load: Learning Effort, Intrinsic Load: The Task Itself, The Working Memory Rule, Three Types of Cognitive Load
 
 ### Community 210 - "@radix-ui/react-popover"
-Cohesion: 0.18
-Nodes (14): ALMACENES_LIBRE, almacenesDeCondicion(), cmpNum(), codigosEn(), coincide(), Contenido(), Enfoque, FilaDisp (+6 more)
+Cohesion: 0.10
+Nodes (24): apply(), CalcState, CalculatorWidget(), formatDisplay(), INITIAL_STATE, Operator, useClipboard(), EVENTOS_AISLADOS (+16 more)
 
 ### Community 211 - "@radix-ui/react-progress"
 Cohesion: 0.29
 Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contract, Output Contract, Workflow
 
 ### Community 212 - "CalculatorWidget.tsx"
-Cohesion: 0.35
-Nodes (10): buildFromSheetsInWorker(), BuildFromSheetsParams, getWorker(), makeWorker(), nextId(), parseCatalog(), pendingJobs, processReport() (+2 more)
+Cohesion: 0.20
+Nodes (13): buildFromSheetsInWorker(), BuildFromSheetsParams, getWorker(), makeWorker(), nextId(), parseCatalog(), pendingJobs, processReport() (+5 more)
 
 ### Community 213 - "ResumenSinPage.tsx"
 Cohesion: 0.38
@@ -1283,25 +1313,29 @@ Nodes (6): 1. Columnas esperadas en la pestaña `IncrementoCostos`, 2. Crear el 
 Cohesion: 0.15
 Nodes (12): 1.1 Pantalla principal, 1.2 Carga masiva por ejecutivo, 1.3 Vista de oferta (matching visual), 1.4 Criterios de aceptación, 1) NUEVO MÓDULO: «Ofertas por Cliente» (matching cliente ↔ material), 2) Inv Condición (`/inventario`), 3) Inventario (`/resumen-sin`), 4) Filtros generales (todos los reportes) (+4 more)
 
-### Community 220 - "react-router-dom"
-Cohesion: 0.29
-Nodes (9): claveCliente(), clientesDelLibro(), CONSUMIBLES_COMODATO, encabezadosUnicos(), FilaFacturacionComodato, hojaAFilas(), HojaTabular, primerDiaDelMes() (+1 more)
-
-### Community 221 - ".opencode/skills/impeccable/scripts/detect-csp.mjs"
+### Community 220 - "catalogService.ts"
 Cohesion: 0.19
-Nodes (9): ejecutivo(), CaducidadMaxFiltro(), CENTROS_INFORME, GenerarOfertas(), zonaVendedorConsumo(), CONDICION_LABEL, ctxDeLote(), keyDeLote() (+1 more)
+Nodes (13): abiertos(), Aviso, clave(), Mensaje, norm(), PedidoCandidato, pedidosParaAsociar(), precioYaPedido() (+5 more)
+
+### Community 221 - "enviosConfig.ts"
+Cohesion: 0.36
+Nodes (10): ABR, etiquetaMes(), mesDeKey(), mesesDeTrimestre(), MesesParseados, normalizarMeses(), parsearMes(), parsearMeses() (+2 more)
 
 ### Community 223 - "package.json"
-Cohesion: 0.11
-Nodes (17): MOTIVOS_RECHAZO, ClienteFicha(), ClienteFichaForm(), emptyFicha(), CATEGORIAS, CondicionSelector(), ObservacionesList(), CONDICIONES (+9 more)
+Cohesion: 0.15
+Nodes (12): MOTIVOS_RECHAZO, ObservacionesList(), CONDICIONES, OfertaForm(), OfertaRow(), ESTADOS, formFromRegla(), FormState (+4 more)
 
 ### Community 224 - "caducidad.test.ts"
 Cohesion: 0.17
 Nodes (10): caveman, Example output, How to invoke, See also, What it does, Auto-Clarity, Boundaries, Intensity (+2 more)
 
-### Community 225 - "MaterialHubPanel.tsx"
-Cohesion: 0.23
-Nodes (7): HubLinks(), ScoreBar(), TONE, ScoreExplain(), diasHasta(), MaterialHubPanel(), TABS
+### Community 225 - "envios/usuarioCache.ts"
+Cohesion: 0.14
+Nodes (18): cantidadValida(), ClienteOferta, ENCABEZADO_INTERNO, ItemCarrito, lineaDeItem(), matrizCarrito(), ofertaDeItem(), cli (+10 more)
+
+### Community 226 - "SolicitudRepository"
+Cohesion: 0.29
+Nodes (6): CheatsheetDialog(), CheatsheetDialogProps, SHORTCUTS, CHORD_NAV, CHORD_NAV_TODOS, GlobalKeybindings()
 
 ### Community 227 - "tailwind-merge"
 Cohesion: 0.29
@@ -1319,21 +1353,21 @@ Nodes (11): aggregate_results(), calculate_stats(), generate_benchmark(), genera
 Cohesion: 0.29
 Nodes (6): Checks, Entry Atomicity, Impeccable Manual Edit Applier, Input Contract, Output Contract, Workflow
 
-### Community 231 - "zustand"
-Cohesion: 0.23
-Nodes (11): AjusteCaducidad, aplicarAjusteCaducidad(), claveAjuste(), fechaIsoValida(), fechaLocalDeIso(), indexarAjustes(), hoja(), ALIAS_LLAVE_MATERIAL (+3 more)
+### Community 231 - "enviosConfig.ts"
+Cohesion: 0.05
+Nodes (34): Audit Health Score, Detailed Findings by Severity, Executive Summary, Generate Report, Patterns & Systemic Issues, Platform Conformance Verdict, Positive Findings, Recommended Actions (+26 more)
 
 ### Community 232 - ".claude/skills/impeccable/reference/quieter.md"
 Cohesion: 0.17
 Nodes (11): name, private, scripts, build, dev, lint, preview, test (+3 more)
 
 ### Community 233 - "incrementoService.ts"
-Cohesion: 0.31
-Nodes (11): agruparOferta(), fechaCorta(), filasOferta(), GrupoCliente, GrupoEjecutivo, importeItem(), lineaItem(), money() (+3 more)
+Cohesion: 0.13
+Nodes (16): lblMes(), Detalle, TableroContext, TableroCtx, DetalleDialog(), GuiaTerminos(), DESC_RECUP, DESC_RENT (+8 more)
 
 ### Community 234 - ".claude/skills/impeccable/reference/doctor.md"
-Cohesion: 0.23
-Nodes (10): apply(), CalcState, CalculatorWidget(), formatDisplay(), INITIAL_STATE, Operator, useClipboard(), EVENTOS_AISLADOS (+2 more)
+Cohesion: 0.31
+Nodes (9): claveDe(), Entrada, enVuelo, guardar(), invalidarCache(), leer(), leerConCache(), limpiarCachesSwr() (+1 more)
 
 ### Community 235 - "@radix-ui/react-separator"
 Cohesion: 0.36
@@ -1355,17 +1389,17 @@ Nodes (5): After approval: the comp becomes a spec, Generate three compositional
 Cohesion: 0.40
 Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
 
-### Community 241 - "Generate Report"
-Cohesion: 0.29
-Nodes (7): Audit Health Score, Detailed Findings by Severity, Executive Summary, Generate Report, Patterns & Systemic Issues, Platform Conformance Verdict, Positive Findings
+### Community 241 - "ParecidosDialog.tsx"
+Cohesion: 0.14
+Nodes (19): Aviso, ClaveEnvio, delRenglon(), Estatus, estatusDeFila(), EstatusFila, fecha(), FilaEstatusEntrada (+11 more)
 
 ### Community 242 - "@radix-ui/react-dialog"
 Cohesion: 0.40
 Nodes (4): Flujo, Límites de los datos, Ofertas y traslados, Seguimiento con Inventario · Disponibilidad (`core/seguimientoTraslado.ts`)
 
 ### Community 243 - "@radix-ui/react-popover"
-Cohesion: 0.31
-Nodes (6): GlobalKeybindings(), KeybindingEntry, KeyHandler, matchCombo(), ev(), useKeybindings()
+Cohesion: 0.27
+Nodes (3): ColaLogs, EntradaLog, OpcionesCola
 
 ### Community 244 - ".opencode/skills/impeccable/reference/polish.md"
 Cohesion: 0.24
@@ -1375,21 +1409,17 @@ Nodes (4): Examples, Inspecting Element Attributes, Debugging Playwright Tests, 
 Cohesion: 0.18
 Nodes (10): Corto plazo (días — bugs y cabos sueltos, bajo riesgo), ¿Cómo escala a 1,000 usuarios? → Aquí sí hay que repensar, ¿Cómo escala esto a 100 usuarios? → Bien, con matices, Cómo leer esto, ImprovementRoadmap.md — Plan de evolución, Largo plazo (meses — escalabilidad real), Mediano plazo (semanas — decisiones de producto + refactors moderados), ¿Qué conviene reescribir? (honesto: poco) (+2 more)
 
-### Community 246 - "vigenciaCorta"
-Cohesion: 0.13
-Nodes (12): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat, Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns (+4 more)
-
 ### Community 247 - "@radix-ui/react-tabs"
-Cohesion: 0.33
-Nodes (5): After approval: the comp becomes a spec, Generate three compositional options, One approval point, Plates and provenance, Visualize: Direction Comps & Asset Production
+Cohesion: 0.27
+Nodes (11): agruparOferta(), fechaCorta(), filasOferta(), GrupoCliente, GrupoEjecutivo, importeItem(), lineaItem(), money() (+3 more)
 
 ### Community 248 - "@radix-ui/react-tooltip"
 Cohesion: 0.50
 Nodes (4): Heuristics Scoring Guide, Issue Severity (P0–P3), Reference Material, Score Summary
 
 ### Community 249 - "inventoryRules.ts"
-Cohesion: 0.20
-Nodes (10): Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Record workflow defaults, Step 6: Wrap up or resume (+2 more)
+Cohesion: 0.13
+Nodes (22): AmbitoMargen, AMBITOS_MARGEN, arriba2(), calcularPrecioBase(), calcularPrecioOferta(), CasoMargen, CONDICION_DEFECTO, CondicionRevision (+14 more)
 
 ### Community 250 - "Generate Combined Critique Report"
 Cohesion: 0.18
@@ -1399,25 +1429,25 @@ Nodes (10): Actions and navigation, Audit the language, Errors and permissions, 
 Cohesion: 0.50
 Nodes (4): Heuristics Scoring Guide, Issue Severity (P0–P3), Reference Material, Score Summary
 
-### Community 252 - ".claude/skills/impeccable/scripts/lib/staleness-notice.mjs"
-Cohesion: 0.40
-Nodes (3): buildPrecioDispersion(), PrecioCliente, PrecioDispersionEntry
+### Community 252 - "ofertaLotesResumen.ts"
+Cohesion: 0.57
+Nodes (4): claveCodigo(), norm(), num(), numLoose()
 
 ### Community 253 - "react-router-dom"
 Cohesion: 0.29
 Nodes (12): EntregaTx, fechaMs(), historialDeRespuesta(), HistorialMaterialesTx, indiceDeRespuesta(), IndiceTx, MaterialEnTx, materialesEnTransmision() (+4 more)
 
 ### Community 256 - "Diagnostic Scan"
-Cohesion: 0.27
-Nodes (10): bindEditBadgeProxy(), editBadgeProxyTargets(), initEditBadge(), initEditBadgeHitProxies(), positionEditBadge(), proxyMouseEvent(), setImportantStyle(), styleEditBadgeProxy() (+2 more)
+Cohesion: 0.22
+Nodes (6): Fila, linea(), listarEnvios(), NuevoEnvio, nul(), txt()
 
 ### Community 260 - "Init flow"
 Cohesion: 0.20
 Nodes (10): Commands, Core, DevTools, Keyboard, Mouse, Navigation, Network, Save as (+2 more)
 
 ### Community 261 - "Toaster.tsx"
-Cohesion: 0.36
-Nodes (6): aTsv(), calcularSeleccion(), SeleccionEstado, orden, sin, vacio
+Cohesion: 0.14
+Nodes (16): o(), enDias(), Envios(), fallo(), fecha(), liga(), NuevoEnvioDialog(), Historico() (+8 more)
 
 ### Community 262 - "collectNumberedSectionLabelCandidates"
 Cohesion: 0.48
@@ -1436,8 +1466,8 @@ Cohesion: 0.36
 Nodes (6): readStored(), usePersistedState(), useQuickFilters(), decode(), encode(), useUrlFilters()
 
 ### Community 266 - "OfertableCell.tsx"
-Cohesion: 0.40
-Nodes (4): Containment, Painted material, Region map, What varies independently
+Cohesion: 0.09
+Nodes (25): AutorizacionExcel(), ESTADO_TXT, canon(), CapturaPrecios(), leerPegado(), Props, Renglon, PorAutorizar() (+17 more)
 
 ### Community 267 - "Common Cognitive Load Violations"
 Cohesion: 0.20
@@ -1447,37 +1477,37 @@ Nodes (9): AnalysisResult (el "documento" central), CatalogSnapshot, Cliente, Do
 Cohesion: 0.20
 Nodes (9): 1. Arranque de la app (bootstrap), 2. Clic en un material (abre el panel `material`), 3. Cambiar de pestaña dentro de un panel con tabs (materialHub / clienteConocimiento), 4. Crear una Oportunidad desde una candidata sugerida, 5. Cambiar el estado de una Oportunidad (drag&drop o Select) — y el registro automático de conocimiento, 6. Generar una Solicitud DRP desde Pedidos, 7. Registrar una oferta y su resultado (scoring en acción), 8. Error boundary y recuperación (+1 more)
 
-### Community 269 - "precios.ts"
-Cohesion: 0.22
-Nodes (8): Accessibility and control, Choose material by meaning, Find the job, Implement to the runtime, Set the motion thesis, Timing and easing, Verify, Visitor mode
+### Community 269 - "PortalOferta.tsx"
+Cohesion: 0.24
+Nodes (4): aviso(), Fila, listarAvisos(), txt()
 
-### Community 270 - "Diagnostic Scan"
-Cohesion: 0.60
-Nodes (4): colocarColumna(), firmaOrden(), moverColumna(), ordenarColumnas()
+### Community 270 - "_resolve_color_mode"
+Cohesion: 0.20
+Nodes (10): Completion gate, Init flow, Step 1: Load current state, Step 2: Explore the project, Step 3: Interview for product truth, Step 4: Write PRODUCT.md, Step 5: Record workflow defaults, Step 6: Wrap up or resume (+2 more)
 
-### Community 271 - "reportService.ts"
-Cohesion: 0.27
-Nodes (8): EntradaInsights, Insight, insightsAnalisis(), mxn(), ORDEN, pct(), TonoInsight, AnalisisResult
+### Community 271 - "PromedioPeriodoSection.tsx"
+Cohesion: 0.25
+Nodes (5): cargar(), guardados, LibroMock, libros, llamadas
 
 ### Community 272 - "TechnicalDebt.md — Deuda técnica priorizada"
-Cohesion: 0.20
-Nodes (11): CheatsheetDialog(), CheatsheetDialogProps, SHORTCUTS, Cmd, CommandPalette(), PAGES, PAGES_TODAS, strip() (+3 more)
-
-### Community 274 - "dialog.tsx"
-Cohesion: 0.25
-Nodes (7): AlertaDeLinea, COLUMNAS_OFERTA, filasDeLinea(), matrizOferta(), TEXTO_INSTRUCCIONES_OFERTA, GrupoEjecutivo, LineaOferta
+Cohesion: 0.29
+Nodes (10): Cmd, comandoDe(), CommandPalette(), GRUPOS, PAGES, PAGES_TODAS, strip(), useCommands() (+2 more)
 
 ### Community 275 - "permissions.ts"
-Cohesion: 0.15
-Nodes (12): aPares(), computeEffectivePermissions(), DATOS_ABIERTOS, DatosUsuario, dePares(), deserializarPermisos(), EffectivePermissions, PermisosSerializados (+4 more)
+Cohesion: 0.16
+Nodes (19): buildSvelteExpressionTextMap(), buildSveltePropValuesFromLiveElement(), buildSveltePropValuesV2(), cloneWithoutElements(), collectTextNodes(), collectVisibleTexts(), cssEscapeIdent(), elementMatchesOriginalMarkup() (+11 more)
 
 ### Community 276 - "panelStore.ts"
 Cohesion: 0.24
 Nodes (7): FiltroConsumo, LoteRef, MaterialHubTab, Panel, PanelState, sample, usePanelStore
 
-### Community 278 - "AccesoDatosTab.tsx"
-Cohesion: 0.40
-Nodes (4): AccesoDatosTab(), CONDICIONES_BASE, EjecutivosConsiderados(), msg()
+### Community 277 - "sugerencias/columns.ts"
+Cohesion: 0.27
+Nodes (8): EntradaInsights, Insight, insightsAnalisis(), mxn(), ORDEN, pct(), TonoInsight, AnalisisResult
+
+### Community 278 - "analysisWorker.ts"
+Cohesion: 0.38
+Nodes (4): ANCHOS, descargarOfertaEjecutivo(), libroOferta(), g
 
 ### Community 279 - "Extract Flow"
 Cohesion: 0.20
@@ -1487,9 +1517,13 @@ Nodes (9): Color, Components, Layout, Motion, Operate mode depth (and Read notes
 Cohesion: 0.22
 Nodes (8): Cadence, Confirm and stop, Phase 1: Discovery interview, Phase 2: Resolve the design direction, Phase 3: Write the brief, Round 1: purpose, people, and outcome, Round 2: material, behavior, and boundaries, Shape
 
-### Community 282 - "@radix-ui/react-alert-dialog"
-Cohesion: 0.09
-Nodes (37): abandonForeignSession(), abandonSupersededGo(), cleanup(), clearMountErrorCard(), clearScrollY(), componentModuleCandidates(), describeMountFailure(), detectDevServerBase() (+29 more)
+### Community 281 - "YearComparisonChart.tsx"
+Cohesion: 0.40
+Nodes (4): AccesoDatosTab(), CONDICIONES_BASE, EjecutivosConsiderados(), msg()
+
+### Community 282 - "_resolve_color_mode"
+Cohesion: 0.22
+Nodes (9): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography (+1 more)
 
 ### Community 283 - ".claude/skills/impeccable/scripts/live/source-lock.mjs"
 Cohesion: 0.22
@@ -1499,6 +1533,14 @@ Nodes (9): Advanced: Multiple Cookies or Custom Options, Clear All Cookies, Cook
 Cohesion: 0.22
 Nodes (8): 1. Use Descriptive Filenames, 2. Record entire hero scripts., Basic Recording, Best Practices, Limitations, Overlay API Summary, Tracing vs Video, Video Recording
 
+### Community 285 - "@radix-ui/react-context-menu"
+Cohesion: 0.31
+Nodes (8): COLS_CONSUMO, ConsumoPage(), fechaCantCell(), kToMes(), SECCIONES_DESHABILITADAS, promedioDeFila(), usePromedioModo(), useRangoPeriodo()
+
+### Community 286 - "vistaUrl.ts"
+Cohesion: 0.42
+Nodes (7): aBase64Url(), clavesDe(), deBase64Url(), exportarVista(), importarVista(), prefijoDeRuta(), PREFIJOS
+
 ### Community 287 - "DataFlow.md — De Google Sheets/Supabase a la UI"
 Cohesion: 0.28
 Nodes (7): main(), package_skill(), Check if a path should be excluded from packaging., Package a skill folder into a .skill file.      Args:         skill_path: Pat, should_exclude(), Basic validation of a skill, validate_skill()
@@ -1506,6 +1548,10 @@ Nodes (7): main(), package_skill(), Check if a path should be excluded from pack
 ### Community 288 - "StateFlow.md — Estado, Contexts y qué re-renderiza qué"
 Cohesion: 0.22
 Nodes (8): 1. Archivos que deberían partirse (✅ tamaño verificado), 2. Render / re-render (🔶 razonado desde `StateFlow.md`, no medido con Profiler), 3. Bundle (✅ medido — build de esta sesión), 4. Seguridad (✅ verificado), 5. Fricciones funcionales conocidas (de sesiones anteriores, siguen vigentes), 6. Qué NO es deuda (verificado, para no perseguir fantasmas), 7. Prioridad sugerida (impacto × esfuerzo), TechnicalDebt.md — Deuda técnica priorizada
+
+### Community 289 - "card.tsx"
+Cohesion: 0.29
+Nodes (6): Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle
 
 ### Community 290 - "Extract Flow"
 Cohesion: 0.20
@@ -1515,9 +1561,21 @@ Nodes (9): Color, Components, Layout, Motion, Operate mode depth (and Read notes
 Cohesion: 0.22
 Nodes (8): Cadence, Confirm and stop, Phase 1: Discovery interview, Phase 2: Resolve the design direction, Phase 3: Write the brief, Round 1: purpose, people, and outcome, Round 2: material, behavior, and boundaries, Shape
 
+### Community 292 - "@radix-ui/react-slot"
+Cohesion: 0.50
+Nodes (3): OPCIONES_OP_MESES, OpMeses, pasaFiltroMeses()
+
+### Community 293 - "Diagnostic Scan"
+Cohesion: 0.25
+Nodes (7): Monorepo notes, Opting out of the boot check, Step 1: Run the pass, Step 2: Act by severity, Step 3: Deprecated fields are binding, Step 4: Do not overclaim on truth drift, What this owns, and what it does not
+
 ### Community 294 - "sheet.tsx"
 Cohesion: 0.60
 Nodes (4): listaDeCorreos(), loadDestinatariosTraslado(), parseDestinatarios(), saveDestinatariosTraslado()
+
+### Community 295 - ".claude/skills/impeccable/reference/bolder.md"
+Cohesion: 0.53
+Nodes (5): claseSpread(), FacPorNivel(), spreadTxt(), tituloDispersion(), Tope
 
 ### Community 296 - "tramos.test.ts"
 Cohesion: 0.36
@@ -1535,9 +1593,25 @@ Nodes (4): hojasDeLibro(), InfoFuente, PedidosState, usePedidosStore
 Cohesion: 0.32
 Nodes (4): Toast, ToastLevel, ToastState, useToastStore
 
+### Community 300 - "Extract Flow"
+Cohesion: 0.13
+Nodes (12): DRP_SHEET_ID, DRP_TOKEN, DRP_WEBHOOK_URL, enviarSolicitudDRP(), buildFromInvDetalle(), buildFromInventarioCentro(), buildFromInventarioMaterial(), buildFromResumenSin() (+4 more)
+
+### Community 302 - "Diagnostic Scan"
+Cohesion: 0.21
+Nodes (15): ABC_THRESHOLDS, AbcClass, AbcClassSummary, AbcEntry, AbcPredicates, buildAbc(), buildAbcPares(), classify() (+7 more)
+
 ### Community 303 - ".claude/skills/impeccable/scripts/live/source-search.mjs"
 Cohesion: 0.25
 Nodes (8): Advanced Mocking with run-code, CLI Route Commands, Conditional Response Based on Request, Delayed Response, Modify Real Response, Request Mocking, Simulate Network Failures, URL Patterns
+
+### Community 304 - "Generate Report"
+Cohesion: 0.29
+Nodes (7): Audit Health Score, Detailed Findings by Severity, Executive Summary, Generate Report, Patterns & Systemic Issues, Platform Conformance Verdict, Positive Findings
+
+### Community 306 - "InventarioOfertas.tsx"
+Cohesion: 0.20
+Nodes (9): xlsx, exportarParaDirector(), leerArchivoDirector(), archivoDelDirector(), datos, exportXlsx(), exportXlsxMultiSheet(), libroDeHojas() (+1 more)
 
 ### Community 307 - "Degasa portal — optimization workflow"
 Cohesion: 0.25
@@ -1551,17 +1625,17 @@ Nodes (7): 1. Las dos fuentes y el cruce, 2. Persistencia — quién escribe dó
 Cohesion: 0.25
 Nodes (7): 1. Inventario de stores (Zustand, todos independientes — no hay un store raíz), 2. El único React Context real: `AnalyticsContext`, 3. `usePanelStore` — la pila de drill-down, 4. `useConocimientoStore` — el más propenso a selectores inestables, 5. Permisos — cómo se propagan las restricciones, 6. Qué NO usa Context — patrón deliberado, StateFlow.md — Estado, Contexts y qué re-renderiza qué
 
-### Community 312 - "dialog.tsx"
-Cohesion: 0.33
-Nodes (4): DialogContent, DialogDescription, DialogOverlay, DialogTitle
+### Community 310 - ".claude/skills/impeccable/reference/bolder.md"
+Cohesion: 0.07
+Nodes (23): Craft floor, Refuse, Verify, Extract Flow, Step 1: Discover the Design System, Step 2: Identify Patterns, Step 3: Plan Extraction, Step 4: Extract & Enrich (+15 more)
+
+### Community 312 - "_resolve_color_mode"
+Cohesion: 0.21
+Nodes (7): _query_wants_dark(), True when a styles.csv row describes itself as dark-first., True when the query explicitly asks for a dark theme., Resolve the mode the rest of the output has to agree with., _resolve_color_mode(), _style_is_dark_primary(), TestModeResolution
 
 ### Community 313 - "logError.ts"
 Cohesion: 0.48
 Nodes (6): logError(), logEvent(), logInfo(), LogLevel, logRejection(), logWarn()
-
-### Community 314 - "Impeccable Documenter"
-Cohesion: 0.40
-Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
 
 ### Community 315 - "uiStore.ts"
 Cohesion: 0.29
@@ -1571,9 +1645,17 @@ Nodes (4): Skin, Theme, UiState, useUiStore
 Cohesion: 0.29
 Nodes (4): CORS, MAX_UPLOAD_BYTES, s3, SNAPSHOT_UPLOAD_SECRET
 
-### Community 317 - "Region map"
-Cohesion: 0.40
-Nodes (4): Containment, Painted material, Region map, What varies independently
+### Community 317 - ".claude/skills/impeccable/reference/animate.md"
+Cohesion: 0.36
+Nodes (6): aTsv(), calcularSeleccion(), SeleccionEstado, orden, sin, vacio
+
+### Community 318 - "@radix-ui/react-popover"
+Cohesion: 0.20
+Nodes (10): Breakpoints: Content-Driven, Detect Input Method, Not Just Screen Size, Layout Adaptation Patterns, Mobile-First: Write It Right, Picture Element for Art Direction, Responsive Design, Responsive Images: Get It Right, Safe Areas: Handle the Notch (+2 more)
+
+### Community 319 - "combinacionDe"
+Cohesion: 0.42
+Nodes (8): combinacionDeTexto(), ENCABEZADOS, leerMatriz(), leerPegadoCarga(), plano(), precioDe(), RenglonCarga, combinacionDe()
 
 ### Community 320 - "3. Heal"
 Cohesion: 0.29
@@ -1587,25 +1669,25 @@ Nodes (5): EstadoTransmision, inicial, solicitadas, TransmisionState, useTransmi
 Cohesion: 0.29
 Nodes (6): Cómo está armado, Envíos (Transmisión, DRP y Mercancía sin cargo) — guía de despliegue, Límites conocidos, Pasos de publicación, Probar, Qué significa «en transmisión» (importante)
 
-### Community 323 - "Operate"
-Cohesion: 0.50
-Nodes (3): Comps, Directions, Operate
+### Community 323 - "proyeccion.ts"
+Cohesion: 0.36
+Nodes (7): diasDelMes(), fraccionMes(), promedioCerrados(), ProyeccionMes, proyectarMesCorriente(), TendenciaMes, tendenciaVsPromedio()
 
-### Community 324 - ".opencode/skills/impeccable/scripts/detector/shared/inline-ignores.mjs"
-Cohesion: 0.16
-Nodes (15): Aviso, ClaveEnvio, delRenglon(), Estatus, estatusDeFila(), EstatusFila, FilaEstatusEntrada, MotivoOmitido (+7 more)
+### Community 324 - ".claude/skills/impeccable/reference/animate.md"
+Cohesion: 0.22
+Nodes (8): Accessibility and control, Choose material by meaning, Find the job, Implement to the runtime, Set the motion thesis, Timing and easing, Verify, Visitor mode
 
-### Community 325 - "Persuade and Experience"
-Cohesion: 0.50
-Nodes (3): Comps, Directions, Persuade and Experience
+### Community 325 - "Generate Report"
+Cohesion: 0.33
+Nodes (6): 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Diagnostic Scan
 
-### Community 326 - ".opencode/skills/impeccable/scripts/live/source-search.mjs"
-Cohesion: 0.27
-Nodes (12): cancelled, firstRowHeaders(), fixRange(), handleBuildFromSheets(), handleProcessReport(), post(), progress(), readWorkbookSheets() (+4 more)
+### Community 326 - "Adaptation Strategies"
+Cohesion: 0.60
+Nodes (4): colocarColumna(), firmaOrden(), moverColumna(), ordenarColumnas()
 
 ### Community 327 - "dialog.tsx"
-Cohesion: 0.20
-Nodes (13): AlcanceOferta, Candidato, candidatosConSustitutos(), candidatosDeMaterial(), cantidadSugerida(), construirCandidato(), CtxCandidatos, loteAplicaACandidato() (+5 more)
+Cohesion: 0.11
+Nodes (20): InventarioPage(), InventarioPageProps, LoteFila, LotePorVencer, readAdmin(), readHidden(), rowKey(), writeAdmin() (+12 more)
 
 ### Community 328 - "nombres.ts"
 Cohesion: 0.53
@@ -1619,17 +1701,17 @@ Nodes (4): faseFacturacion, base, textoFase(), useFaseFacturacion()
 Cohesion: 0.29
 Nodes (5): DumbbellChart, DumbbellRow, Tono, TONO_BG, TONO_TXT
 
-### Community 331 - "Read"
-Cohesion: 0.50
-Nodes (3): Comps, Directions, Read
+### Community 331 - "iOS platform"
+Cohesion: 0.22
+Nodes (9): Color & materials, Components & controls, iOS platform, Layout & structure, Motion, The iOS slop test, Touch targets, Typography (+1 more)
 
 ### Community 332 - "chartColors.ts"
 Cohesion: 0.40
 Nodes (3): categorical, CHART_UI, SEQUENTIAL_BLUE
 
-### Community 333 - "Command guidance"
-Cohesion: 0.50
-Nodes (3): Command guidance, No-argument routing: the context-aware menu, Workflow questions
+### Community 333 - "precios.ts"
+Cohesion: 0.33
+Nodes (8): cerrarSesionLocal(), CLAVES_DE_SESION, CODIGOS_DE_SESION, esErrorDeSesion(), repararSesion(), ResultadoReparacion, refreshSession, signOut
 
 ### Community 334 - "mergeRecentMonth.test.ts"
 Cohesion: 0.50
@@ -1648,8 +1730,8 @@ Cohesion: 0.50
 Nodes (3): centroPasaFiltro(), CentrosFiltroState, useCentrosFiltroStore
 
 ### Community 339 - "conocimientoStore.ts"
-Cohesion: 0.50
-Nodes (4): byDest(), ConocimientoState, deriveMetrics(), useConocimientoStore
+Cohesion: 0.40
+Nodes (5): byDest(), ConocimientoState, deriveMetrics(), locales, useConocimientoStore
 
 ### Community 340 - "facturacionStore.ts"
 Cohesion: 0.40
@@ -1663,21 +1745,33 @@ Nodes (4): NombresState, useNombresStore, useVistaCentrosStore, VistaCentrosStat
 Cohesion: 0.32
 Nodes (6): EnviosError, esperar(), ESPERAS_REINTENTO_MS, llamarEnvios(), mensajeDe(), SUPABASE_URL
 
-### Community 345 - "Adaptation Strategies"
-Cohesion: 0.40
-Nodes (5): Adaptation Strategies, Orientation & foldables, Phone → Tablet (iPad / large screens), Platform → platform (iOS ↔ Android), Web → native (porting a website or web app)
+### Community 344 - "FacPorNivel.tsx"
+Cohesion: 0.33
+Nodes (6): claveMarca(), guardarMarca(), leerLocalSiReciente(), leerMarca(), Marca, usuario
+
+### Community 345 - "YearComparisonChart.tsx"
+Cohesion: 0.32
+Nodes (6): AFechaConTendencia(), IndicadorTendencia(), ProyectadoTenue(), Fila, TooltipAnual(), YearComparisonChart
 
 ### Community 346 - "Heuristics Scoring Guide"
 Cohesion: 0.33
 Nodes (5): 1. Crear el script, 2. Desplegar, 3. Configurar el portal, 4. Probar, Apps Script — escribir solicitudes en la pestaña "DRP"
 
-### Community 350 - "permissionsRegistry.ts"
-Cohesion: 0.19
-Nodes (10): clasificarModulosAdmin(), EstadoModuloAdmin, MODULE_COLUMNS, MODULE_DETAILS, ModuloAdmin, ModuloBase, moduloDeRuta(), RegistryItem (+2 more)
+### Community 348 - "ClienteFichaForm.tsx"
+Cohesion: 0.36
+Nodes (5): ClienteFicha(), ClienteFichaForm(), emptyFicha(), CATEGORIAS, CondicionSelector()
+
+### Community 349 - "Impeccable Finish Reviewer"
+Cohesion: 0.29
+Nodes (6): Checks, in order, Disposition, Impeccable Finish Reviewer, Input Contract, Output Contract, Verdict Pass
+
+### Community 350 - "Diagnostic Scan"
+Cohesion: 0.33
+Nodes (6): 1. Accessibility (VoiceOver / TalkBack), 2. Performance, 3. Appearance & Theming, 4. Platform Conformance (CRITICAL), 5. Adaptivity, Diagnostic Scan
 
 ### Community 353 - "supabaseClient.ts"
-Cohesion: 0.40
-Nodes (3): key, supabase, url
+Cohesion: 0.38
+Nodes (6): fetchConTimeout(), key, supabase, timeoutDe(), url, urlDe()
 
 ### Community 354 - "scoringWeightsService.ts"
 Cohesion: 0.83
@@ -1687,45 +1781,85 @@ Nodes (3): loadScoringWeights(), saveScoringWeight(), weightKey()
 Cohesion: 0.50
 Nodes (3): RssFuente, RssFuenteState, useRssFuenteStore
 
+### Community 357 - "lotesSheet.ts"
+Cohesion: 0.14
+Nodes (18): ejecutivo(), SECCIONES, buildLotesSheet(), AnalyticsProvider(), alternar(), aOferta(), CENTROS_INFORME, GenerarOfertas() (+10 more)
+
+### Community 359 - "dataStore.ts"
+Cohesion: 0.50
+Nodes (4): conClave(), DataState, normalizarCodigos(), useDataStore
+
 ### Community 363 - "permissionsStore.ts"
-Cohesion: 0.22
-Nodes (7): EstadoPermisos, PermissionsState, admin, cargar, ventas, warning, usePermissionsStore
+Cohesion: 0.20
+Nodes (8): EstadoPermisos, PermissionsState, admin, cargar, reparar, ventas, warning, usePermissionsStore
+
+### Community 368 - "BuscarParecidosItem.tsx"
+Cohesion: 0.67
+Nodes (3): BuscarParecidosItem(), CopyLike, materialDeFila()
+
+### Community 369 - "parecidosStore.ts"
+Cohesion: 0.50
+Nodes (3): ParecidosState, PedidoParecidos, useParecidosStore
 
 ### Community 375 - "fetchWithTimeout.ts"
-Cohesion: 0.27
-Nodes (8): ErrorRedProxy, esAbort(), esperar(), ESPERAS_PROXY_MS, ESTADOS_REINTENTABLES, fetchWithTimeout(), intentar(), ESPERAS
+Cohesion: 0.22
+Nodes (10): ErrorRedProxy, esAbort(), esperar(), ESPERAS_PROXY_MS, ESTADOS_REINTENTABLES, fetchWithTimeout(), intentar(), SIN_REINTENTOS_PROXY (+2 more)
 
 ### Community 381 - "mensajeEjecutivo.ts"
-Cohesion: 0.12
-Nodes (30): FilaCondicionMaterial, CaducidadMaxMeses, centrosVisibles(), condicionElegida(), condicionesElegibles(), CtxCentros, CtxOportunidades, dentroDeCaducidadMax() (+22 more)
+Cohesion: 0.09
+Nodes (39): FilaCondicionMaterial, filasPorCentros(), sumarMeses(), buildPrecioDispersion(), PrecioCliente, PrecioDispersionEntry, CaducidadMaxMeses, centrosVisibles() (+31 more)
+
+### Community 382 - ".claude/skills/impeccable/reference/bolder.md"
+Cohesion: 0.33
+Nodes (5): Before you finish, Scope is sovereign, The amplification, The skeleton test, Why it reads flat
+
+### Community 386 - "Visualize: Direction Comps & Asset Production"
+Cohesion: 0.33
+Nodes (5): After approval: the comp becomes a spec, Generate three compositional options, One approval point, Plates and provenance, Visualize: Direction Comps & Asset Production
 
 ### Community 387 - "MaterialColocacionPanel.tsx"
 Cohesion: 0.36
 Nodes (9): clave(), esSeleccionPorDefecto(), etiquetaGrupos(), GRUPOS_EXCLUIDOS_DEFAULT, gruposPorDefecto(), listarGruposCliente(), nombresExcluidos(), parseGruposExcluidos() (+1 more)
 
+### Community 388 - "/impeccable hooks"
+Cohesion: 0.33
+Nodes (6): Constraints, Failure modes, Flow, /impeccable hooks, Routing, Triage findings
+
+### Community 390 - "Region map"
+Cohesion: 0.40
+Nodes (4): Containment, Painted material, Region map, What varies independently
+
+### Community 391 - "Impeccable Documenter"
+Cohesion: 0.40
+Nodes (4): Impeccable Documenter, Input Contract, Output Contract, Workflow
+
 ### Community 392 - "@radix-ui/react-scroll-area"
 Cohesion: 0.50
 Nodes (3): Expanding the Oxlint configuration, React Compiler, React + TypeScript + Vite
 
-### Community 399 - "@radix-ui/react-scroll-area"
-Cohesion: 0.14
-Nodes (15): lblMes(), Detalle, TableroContext, TableroCtx, GuiaTerminos(), DESC_RECUP, DESC_RENT, DESC_STATUS (+7 more)
+### Community 401 - "sesionLocal.ts"
+Cohesion: 0.60
+Nodes (4): emailLocal(), idLocal(), sesionLocal(), UsuarioLocal
 
-### Community 405 - "text.ts"
-Cohesion: 0.80
-Nodes (3): norm(), num(), numLoose()
+### Community 402 - "Persuade and Experience"
+Cohesion: 0.50
+Nodes (3): Comps, Directions, Persuade and Experience
+
+### Community 405 - "ofertaClienteConfigService.ts"
+Cohesion: 0.50
+Nodes (3): loadConfigOferta(), oyentes, useConfigOferta()
 
 ### Community 406 - "GlobalCopyMenu.tsx"
 Cohesion: 0.67
 Nodes (3): esEditable(), GlobalCopyMenu(), MenuState
 
 ### Community 407 - "checkElementMotion"
-Cohesion: 0.20
-Nodes (16): useTablero(), EvolucionCard(), EvolucionMini(), useSerieEvol(), AlcanceFiltros(), ComparativoCard(), Delta(), hayFiltrosDeFila() (+8 more)
+Cohesion: 0.23
+Nodes (11): AlcanceFiltros(), ComparativoCard(), Delta(), hayFiltrosDeFila(), Libre, Modo, rango(), Resultado() (+3 more)
 
 ### Community 411 - "mesesSeleccion.ts"
-Cohesion: 0.08
-Nodes (58): monthlyInvoicing(), historialDeFacturacion(), cantidadesMensuales(), clave(), auditoriaFacturacion(), buildRFGen(), esMesValido(), memo() (+50 more)
+Cohesion: 0.06
+Nodes (68): historialDeFacturacion(), PtoFila, ContextoPresupuesto, cumplimiento(), FiltroPresupuesto, presupuestoEnRango(), presupuestoFiltrado, SIN_RESOLVER() (+60 more)
 
 ### Community 431 - ".claude/skills/impeccable/scripts/live/event-validation.mjs"
 Cohesion: 0.21
@@ -1740,24 +1874,24 @@ Cohesion: 0.40
 Nodes (4): CentrosOfertaState, ModoCentro, MODOS_POR_OMISION, useCentrosOfertaStore
 
 ## Knowledge Gaps
-- **2128 isolated node(s):** `$schema`, `typescript`, `oxc`, `react/rules-of-hooks`, `warn` (+2123 more)
+- **2211 isolated node(s):** `$schema`, `typescript`, `oxc`, `react/rules-of-hooks`, `warn` (+2206 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **54 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **48 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `t()` connect `mappers.ts` to `.opencode/skills/impeccable/scripts/live-browser.js`, `.claude/skills/impeccable/scripts/live-browser.js`, `comodatoService.ts`, `GlobalCopyMenu.tsx`, `AccesoDatosTab.tsx`, `.claude/skills/impeccable/scripts/doctor.mjs`, `.claude/skills/impeccable/scripts/modern-screenshot.umd.js`, `.opencode/skills/impeccable/scripts/modern-screenshot.umd.js`, `.opencode/skills/impeccable/reference/layout.md`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `IncrementoPage.tsx`, `CeldaPanel.tsx`, `.opencode/skills/impeccable/scripts/concept-seed.mjs`, `StatTile.tsx`, `@radix-ui/react-popover`, `.claude/skills/impeccable/SKILL.md`, `PanelHost.tsx`, `.claude/skills/impeccable/reference/doctor.md`, `initGlobalBar`?**
-  _High betweenness centrality (0.158) - this node is a cross-community bridge._
-- **Why does `react` connect `react` to `.opencode/skills/impeccable/scripts/live/insert-ui.mjs`, `Diagnostic Scan`, `useQuickFilters.ts`, `ui/index.ts`, `.opencode/skills/impeccable/reference/onboard.md`, `ClienteDetallePanel.tsx`, `InventarioPage.tsx`, `DetalleMaterialDialog.tsx`, `@radix-ui/react-scroll-area`, `TechnicalDebt.md — Deuda técnica priorizada`, `AnalisisDirectivoPage.tsx`, `.opencode/skills/impeccable/scripts/live-inject.mjs`, `GlobalCopyMenu.tsx`, `AccesoDatosTab.tsx`, `.opencode/skills/impeccable/scripts/detector/detect-antipatterns-browser.js`, `checkElementMotion`, `resolveLengthPx`, `Browser Session Management`, `.opencode/skills/impeccable/scripts/doctor.mjs`, `table.tsx`, `reportGeneratorService.ts`, `SugerenciasPage.tsx`, `mappers.ts`, `loadContext`, `.opencode/skills/impeccable/reference/layout.md`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `.claude/skills/impeccable/scripts/serve-question.mjs`, `.claude/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs`, `rules`, `IncrementoPage.tsx`, `dialog.tsx`, `OportunidadesPage.tsx`, `.opencode/skills/impeccable/scripts/concept-seed.mjs`, `DumbbellChart.tsx`, `Running Custom Playwright Code`, `renderDesignVisual`, `.opencode/skills/impeccable/scripts/context-signals.mjs`, `StatTile.tsx`, `@radix-ui/react-popover`, `.opencode/skills/impeccable/scripts/detect-csp.mjs`, `package.json`, `App.tsx`, `MaterialHubPanel.tsx`, `.claude/skills/impeccable/reference/doctor.md`, `.opencode/skills/impeccable/scripts/live-manual-edit-evidence.mjs`, `runHook`, `handleGo`, `@radix-ui/react-popover`, `initGlobalBar`, `handleGo`, `AppShell.tsx`, `index.tsx`, `matchingOfertas.ts`?**
+- **Why does `react` connect `react` to `.opencode/skills/impeccable/scripts/live/insert-ui.mjs`, `.claude/skills/impeccable/scripts/context.mjs`, `Toaster.tsx`, `Diagnostic Scan`, `useQuickFilters.ts`, `.opencode/skills/impeccable/scripts/detector/browser/injected/index.mjs`, `ui/index.ts`, `.opencode/skills/impeccable/reference/onboard.md`, `ClienteDetallePanel.tsx`, `OfertableCell.tsx`, `.opencode/skills/impeccable/scripts/live-server.mjs`, `TechnicalDebt.md — Deuda técnica priorizada`, `DetalleMaterialDialog.tsx`, `dialog.tsx`, `AnalisisDirectivoPage.tsx`, `.opencode/skills/impeccable/scripts/live-inject.mjs`, `ofertaClienteConfigService.ts`, `GlobalCopyMenu.tsx`, `.opencode/skills/impeccable/scripts/detector/detect-antipatterns-browser.js`, `checkElementMotion`, `YearComparisonChart.tsx`, `.claude/skills/impeccable/scripts/doctor.mjs`, `.opencode/skills/impeccable/scripts/doctor.mjs`, `mesesSeleccion.ts`, `@radix-ui/react-context-menu`, `Browser Session Management`, `card.tsx`, `table.tsx`, `reportGeneratorService.ts`, `SugerenciasPage.tsx`, `.claude/skills/impeccable/reference/bolder.md`, `loadContext`, `mappers.ts`, `Test generation (plan → generate → heal)`, `.opencode/skills/impeccable/reference/layout.md`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `.claude/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs`, `rules`, `@radix-ui/react-dialog`, `OportunidadesPage.tsx`, `LocalReportRepository`, `dialog.tsx`, `.claude/skills/impeccable/scripts/concept-seed.mjs`, `.opencode/skills/impeccable/scripts/concept-seed.mjs`, `DumbbellChart.tsx`, `Running Custom Playwright Code`, `renderDesignVisual`, `resumenSin.ts`, `@radix-ui/react-popover`, `resolveVarRefs`, `YearComparisonChart.tsx`, `catalogService.ts`, `invCondicionLibros.ts`, `ClienteFichaForm.tsx`, `package.json`, `App.tsx`, `SolicitudRepository`, `lotesSheet.ts`, `incrementoService.ts`, `.opencode/skills/impeccable/scripts/live-manual-edit-evidence.mjs`, `handleGo`, `collectBrowserFindings`, `AppShell.tsx`, `index.tsx`, `matchingOfertas.ts`?**
+  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+- **Why does `t()` connect `mappers.ts` to `.opencode/skills/impeccable/scripts/live-browser.js`, `.claude/skills/impeccable/scripts/live-browser.js`, `.opencode/skills/impeccable/scripts/detector/rules/checks.mjs`, `Toaster.tsx`, `OfertableCell.tsx`, `dialog.tsx`, `permissions.ts`, `GlobalCopyMenu.tsx`, `analysisWorker.ts`, `YearComparisonChart.tsx`, `mesesSeleccion.ts`, `.opencode/skills/impeccable/scripts/doctor.mjs`, `@radix-ui/react-context-menu`, `.claude/skills/impeccable/scripts/modern-screenshot.umd.js`, `.opencode/skills/impeccable/scripts/modern-screenshot.umd.js`, `loadContext`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `InventarioOfertas.tsx`, `@radix-ui/react-dialog`, `CeldaPanel.tsx`, `@radix-ui/react-popover`, `.claude/skills/impeccable/SKILL.md`, `PanelHost.tsx`?**
   _High betweenness centrality (0.073) - this node is a cross-community bridge._
-- **Why does `k()` connect `.opencode/skills/impeccable/scripts/live-manual-edit-evidence.mjs` to `Toaster.tsx`, `comodatoService.ts`, `analisisDirectivo.ts`, `ui/index.ts`, `InventarioPage.tsx`, `Diagnostic Scan`, `@radix-ui/react-scroll-area`, `permissions.ts`, `.opencode/skills/impeccable/scripts/detector/detect-antipatterns-browser.js`, `checkElementMotion`, `.opencode/skills/impeccable/scripts/doctor.mjs`, `mesesSeleccion.ts`, `SugerenciasPage.tsx`, `mappers.ts`, `.opencode/skills/impeccable/reference/layout.md`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `renderDesignVisual`, `.opencode/skills/impeccable/scripts/live-accept.mjs`, `.opencode/skills/impeccable/scripts/live/source-search.mjs`, `dialog.tsx`, `.opencode/skills/impeccable/scripts/concept-seed.mjs`, `Running Custom Playwright Code`, `renderDesignVisual`, `@radix-ui/react-popover`, `permissionsRegistry.ts`, `Extract Flow`, `f`, `runHook`, `@radix-ui/react-popover`, `initGlobalBar`, `handleGo`, `.opencode/skills/impeccable/scripts/live/manual-edit-routes.mjs`, `matchingOfertas.ts`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `o()` connect `Toaster.tsx` to `MaterialColocacionPanel.tsx`, `.claude/skills/impeccable/scripts/context.mjs`, `analisisDirectivo.ts`, `ui/index.ts`, `collectVisualContrastCandidates`, `.opencode/skills/impeccable/scripts/live-inject.mjs`, `.claude/skills/impeccable/scripts/doctor.mjs`, `@radix-ui/react-context-menu`, `.claude/skills/impeccable/scripts/modern-screenshot.umd.js`, `.opencode/skills/impeccable/scripts/modern-screenshot.umd.js`, `.claude/skills/impeccable/reference/bolder.md`, `SugerenciasPage.tsx`, `.claude/skills/impeccable/scripts/live/event-validation.mjs`, `_shared.tsx`, `.claude/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs`, `@radix-ui/react-dialog`, `dialog.tsx`, `.claude/skills/impeccable/scripts/concept-seed.mjs`, `incrementoService.ts`, `collectBrowserFindings`, `.opencode/skills/impeccable/scripts/live/manual-edit-routes.mjs`, `facturacionLibrosService.ts`, `buildBO.ts`?**
+  _High betweenness centrality (0.057) - this node is a cross-community bridge._
 - **Are the 6 inferred relationships involving `mesKey()` (e.g. with `analisisDirectivo()` and `normalizarMeses()`) actually correct?**
   _`mesKey()` has 6 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 55 inferred relationships involving `k()` (e.g. with `GlobalKeybindings()` and `almacenesDeCondicion()`) actually correct?**
-  _`k()` has 55 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 65 inferred relationships involving `k()` (e.g. with `GlobalKeybindings()` and `almacenesDeCondicion()`) actually correct?**
+  _`k()` has 65 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 48 inferred relationships involving `l()` (e.g. with `jt()` and `L()`) actually correct?**
+  _`l()` has 48 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 33 inferred relationships involving `DesignSystemGenerator` (e.g. with `TestBm25CoreBehavior` and `TestDiagnosticsContracts`) actually correct?**
   _`DesignSystemGenerator` has 33 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `$schema`, `typescript`, `oxc` to the rest of the system?**
-  _2128 weakly-connected nodes found - possible documentation gaps or missing edges._

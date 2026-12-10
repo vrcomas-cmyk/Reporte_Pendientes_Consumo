@@ -1,11 +1,16 @@
+import { abreviarCondiciones } from '@/core/abreviarCondiciones';
+import { PrecioOfertaTag } from '@/modules/analytics/ui/PrecioOfertaTag';
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useGrupoClienteQuick } from '@/hooks/useGrupoClienteQuick';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
 import { useZonaAcceso } from '@/hooks/useZonaAcceso';
+import { AvisoSinZona } from '@/components/AvisoSinZona';
 import { Download, ClipboardList, Copy, Layers, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableHeader, TableBody, TableRow, TableCell, TableHead, SortableTableHead, TableFooter, TableTotalCell } from '@/components/ui/table';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { ReportPage, PageHeader, ExportButton, KpiBand, ResumenColapsable, FilterBar, FilterSelect, SegmentedControl, ToggleButton, ALTURA_TABLA, SIN_DATOS } from '@/components/layout/report';
+import { ReportPage, PageHeader, ExportButton, KpiBand, ResumenColapsable, FilterBar, FilterSelect, SegmentedControl, ToggleButton, ALTURA_TABLA, SIN_DATOS, PasosAyuda, PASOS_TABLA } from '@/components/layout/report';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { useDataStore } from '@/store/dataStore';
 import { useSort } from '@/hooks/useSort';
@@ -204,13 +209,13 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
   const [soloAccionables, setSoloAccionables] = usePersistedState(`${ns}.soloAccionables`, false);
   const [ocultarPend0, setOcultarPend0] = usePersistedState(`${ns}.ocultarPend0`, false);
   const [ocultarBloqueados, setOcultarBloqueados] = usePersistedState(`${ns}.ocultarBloqueados`, false);
-  const [quick, setQuick] = useQuickFilters(`${ns}.quick`);
+  const [quickGuardado, setQuickGuardado] = useQuickFilters(`${ns}.quick`);
   const [rango, setRango] = usePersistedState<{ desde: string; hasta: string }>(`${ns}.rango`, { desde: '', hasta: '' });
   const [clearTick, setClearTick] = useState(0);
   // "Pegar pedidos/materiales" estilo SAP — aditivo, no toca los filtros de arriba.
   const [pasteCodes, setPasteCodes] = usePersistedState<string[]>(`${ns}.pasteCodes`, []);
   const clearFilters = () => {
-    setQ(''); setEstado(''); setFuente(''); setGerente(''); setEjecZonas([]); setCentroValido(false); setSoloAccionables(false); setOcultarPend0(false); setOcultarBloqueados(false); setQuick([]); setRango({ desde: '', hasta: '' }); setPasteCodes([]);
+    setQ(''); setEstado(''); setFuente(''); setGerente(''); setEjecZonas([]); setCentroValido(false); setSoloAccionables(false); setOcultarPend0(false); setOcultarBloqueados(false); reiniciarGrupo(); setRango({ desde: '', hasta: '' }); setPasteCodes([]);
     setClearTick((n) => n + 1);
   };
   const [agrupadoState, setAgrupado] = usePersistedState(`${ns}.agrupado`, true);
@@ -220,6 +225,13 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
   const e = a.enrich;
   const grupoCli = (b: BORow['bo']) => e.grupoCliente(b.gpoCte) || norm(b.gpoCte);
   const ejec = (b: BORow['bo']) => e.ejecutivoNombre(b.gpoVdor);
+  // Grupo cliente: el mismo filtro y el mismo valor predefinido que en el resto de los módulos (vive como filtro por columna `grupocli`).
+  const grupoOpciones = useMemo(() => {
+    const s = new Set<string>();
+    for (const it of boFuente) s.add(e.grupoCliente(it.bo.gpoCte) || norm(it.bo.gpoCte) || '(sin grupo)');
+    return [...s].sort();
+  }, [boFuente, e]);
+  const { quick, setQuick, seleccion: grupoSel, setSeleccion: setGrupoSel, reiniciar: reiniciarGrupo } = useGrupoClienteQuick(quickGuardado, setQuickGuardado, grupoOpciones);
   // Gerente de marca del material (por su sector, pestaña GERENCIA DE MARCA); si un sector tiene varios gerentes se toma el primero.
   const gerenteDe = useMemo(() => {
     const cache = new Map<string, string>();
@@ -267,7 +279,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
     { key: 'cliente', label: 'Cliente (razón social)', get: (it) => it.bo.razonSocial },
     { key: 'solicitante', label: 'Solicitante', get: (it) => it.bo.solicitante },
     { key: 'destinatario', label: 'Destinatario', get: (it) => it.bo.destinatario },
-    { key: 'grupocli', label: 'Grupo cliente', get: (it) => grupoCli(it.bo) },
+    { key: 'grupocli', label: 'Grupo cliente', get: (it) => grupoCli(it.bo) || '(sin grupo)' },
     { key: 'ejecutivo', label: 'Ejecutivo', get: (it) => ejec(it.bo) },
     { key: 'gerenciaVentas', label: 'Gerencia de Ventas', get: (it) => e.ejecutivoAtributos(it.bo.gpoVdor).gerenciaVentas || 'Sin dato' },
     { key: 'gerenteVentas', label: 'Gerente de Ventas', get: (it) => e.ejecutivoAtributos(it.bo.gpoVdor).gerenteVentas || 'Sin dato' },
@@ -677,31 +689,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
     );
   };
 
-  // Vistas · Unificar inventario · Columnas: arriba de la tabla, fijas junto con los encabezados (la barra queda fuera del scroll).
-  const barraTabla = (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-bg-elevated px-3 py-2">
-      <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
-      <label className="flex h-9 items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2 text-sm" title="Suma 1030+1031+1032+1060 en una sola columna">
-        <input type="checkbox" checked={unificarInv} onChange={(ev) => setUnificarInv(ev.target.checked)} />
-        Unificar inventario
-      </label>
-      {!precioOculto && (
-        <label className="flex h-9 items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2 text-sm" title="Muestra bajo Cant. ped. y Pend. el total (cantidad × precio)">
-          <input type="checkbox" checked={totalDebajo} onChange={(ev) => setTotalDebajo(ev.target.checked)} />
-          Total bajo cantidades
-        </label>
-      )}
-      <ColumnVisibilityControl columns={agrupado ? colsMenu : COLS_RAW} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} onMove={agrupado ? (k, pos) => setColOrden(colocarColumna(columnasTodas, k, pos)) : undefined} />
-      {agrupado && (
-        <span className="text-[11px] text-text-faint" title="Arrastra un encabezado sobre otro, o escribe la posición de cada columna en el menú «Columnas», para cambiar su orden; se guarda y viaja en las Vistas.">
-          Arrastra los encabezados (o escribe la posición en «Columnas») para ordenar
-          {colOrden.length > 0 && <button type="button" onClick={() => setColOrden([])} className="ml-2 text-accent hover:underline">Restablecer orden</button>}
-        </span>
-      )}
-      <span className="ml-auto text-xs tabular-nums text-text-muted">{formatNumber(agrupado ? filtered.length : flatRaw.length)} renglones</span>
-    </div>
-  );
-
+  if (seg && zonaAcceso.sinZona) return <ReportPage><PageHeader title="Seguimiento de pedidos" /><AvisoSinZona /></ReportPage>;
   return (
     <ReportPage>
       <PageHeader
@@ -711,14 +699,6 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
           : <>Detalle por fuente, sin agrupar · {formatNumber(flatRaw.length)} renglones</>}
         actions={(
           <>
-            {!fuenteOculto && (
-              <SegmentedControl
-                ariaLabel="Agrupar renglones"
-                value={agrupado ? 'agrupado' : 'desagrupado'}
-                onChange={(v) => setAgrupado(v === 'agrupado')}
-                options={[{ value: 'agrupado', label: 'Agrupar' }, { value: 'desagrupado', label: 'Desagrupar' }]}
-              />
-            )}
             {agrupado && elegiblesSel > 0 && (
               <Button size="sm" onClick={solicitarSeleccionados} disabled={bulkSending}>
                 <ClipboardList className="mr-1 size-3.5" />
@@ -798,9 +778,39 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
         onClear={clearFilters}
         zoom={<ZoomControl level={zoom.level} setLevel={zoom.setLevel} />}
         chips={pasteCodes.length > 0 ? <PasteCodesChip value={pasteCodes} onChange={setPasteCodes} label="pedido/material" /> : undefined}
-        columnFilters={<ColumnFilterBar columns={filterCols} rows={boFuente} active={quick} onChange={setQuick} />}
-      >
-        <FilterSelect value={estado} onChange={setEstado} todos="Estado (todos)" options={ESTADOS.map(([k, l]) => ({ value: k, label: l }))} />
+        columnFilters={<ColumnFilterBar columns={filterCols.filter((c) => c.key !== 'grupocli')} rows={boFuente} active={quick.filter((f) => f.col !== 'grupocli')} onChange={(v) => setQuick([...quick.filter((f) => f.col === 'grupocli'), ...v])} />}
+        vista={!fuenteOculto ? (
+          <SegmentedControl
+            ariaLabel="Agrupar renglones"
+            value={agrupado ? 'agrupado' : 'desagrupado'}
+            onChange={(v) => setAgrupado(v === 'agrupado')}
+            options={[{ value: 'agrupado', label: 'Agrupado', title: 'Un renglón por pedido y material' }, { value: 'desagrupado', label: 'Por fuente', title: 'Detalle por fuente, sin agrupar' }]}
+          />
+        ) : undefined}
+        tools={(
+          <>
+            <ColumnVisibilityControl columns={agrupado ? colsMenu : COLS_RAW} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} onMove={agrupado ? (k, pos) => setColOrden(colocarColumna(columnasTodas, k, pos)) : undefined} />
+            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
+          </>
+        )}
+        opciones={(
+          <>
+            <label className="flex cursor-pointer items-center gap-1.5" title="Suma 1030+1031+1032+1060 en una sola columna">
+              <input type="checkbox" checked={unificarInv} onChange={(ev) => setUnificarInv(ev.target.checked)} />
+              Unificar inventario
+            </label>
+            {!precioOculto && (
+              <label className="flex cursor-pointer items-center gap-1.5" title="Muestra bajo Cant. ped. y Pend. el total (cantidad × precio)">
+                <input type="checkbox" checked={totalDebajo} onChange={(ev) => setTotalDebajo(ev.target.checked)} />
+                Total bajo cantidades
+              </label>
+            )}
+            {agrupado && colOrden.length > 0 && <button type="button" onClick={() => setColOrden([])} className="text-xs text-accent hover:underline">Restablecer orden de columnas</button>}
+          </>
+        )}
+        ayuda={<PasosAyuda pasos={[...PASOS_TABLA, ['Acomodar columnas', 'En la vista agrupada arrastra un encabezado sobre otro, o escribe su posición en «Columnas». Arrastra el borde para cambiar el ancho. «Vistas» guarda tu acomodo.']]} />}
+        masActivos={[gerente, fuente].filter(Boolean).length + (ejecZonas.length ? 1 : 0) + [centroValido, soloAccionables, ocultarPend0, ocultarBloqueados].filter(Boolean).length + (pasteCodes.length ? 1 : 0)}
+        mas={<>
         <GerenteSelect enrich={e} value={gerente} onChange={setGerente} />
         <EjecutivoZonaFilter opciones={e.ejecutivosZona} seleccion={ejecZonas} onChange={setEjecZonas} modo={ejecModo} onModo={setEjecModo} />
         {!fuenteOculto && (
@@ -817,15 +827,18 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
         )}
         <ToggleButton active={ocultarPend0} onClick={() => setOcultarPend0((v) => !v)} title="Excluye los renglones ya surtidos (Pendiente = 0)">Ocultar pendiente 0</ToggleButton>
         <ToggleButton active={ocultarBloqueados} onClick={() => setOcultarBloqueados((v) => !v)} title="Excluye cualquier renglón con motivo de bloqueo (Detenido, Crédito, Detenido por ambos)">Ocultar bloqueados</ToggleButton>
-        <DateRangeFilter desde={rango.desde} hasta={rango.hasta} onChange={setRango} />
         <PasteCodesFilter value={pasteCodes} onChange={setPasteCodes} label="pedido/material" />
+        </>}
+      >
+        <GrupoClienteFilter opciones={grupoOpciones} seleccion={grupoSel} onChange={setGrupoSel} />
+        <FilterSelect value={estado} onChange={setEstado} todos="Estado (todos)" options={ESTADOS.map(([k, l]) => ({ value: k, label: l }))} />
+        <DateRangeFilter desde={rango.desde} hasta={rango.hasta} onChange={setRango} />
       </FilterBar>
 
       {seg && <CentrosFiltroBar centroPedido="" sufijo="+ el centro de cada pedido" />}
 
       {agrupado ? (
       <Card className={`${ALTURA_TABLA} flex shrink-0 flex-col overflow-hidden`}>
-        {barraTabla}
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
           <Table key={firmaOrden(colOrden)} className={zoom.className} wrapperClassName="overflow-visible" resizableKey={`${ns}.agrupado.cols.${firmaOrden(colOrden)}`}>
             <TableHeader>
@@ -894,7 +907,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
                   fecha: <TableCell key="fecha" className="whitespace-nowrap text-xs"><span className="inline-flex items-center gap-1"><UrgenciaDot fecha={b.fecha} />{b.fecha || '—'}</span></TableCell>,
                   cliente: <TableCell key="cliente" className="max-w-64 truncate">{b.razonSocial} <ClienteOportunidadBadge dest={b.destinatario} /><div className="text-[11px]"><Chip onClick={() => open({ type: 'evol', kind: 'solic', key: b.solicitante })}>S {b.solicitante}</Chip> · <Chip onClick={() => open({ type: 'evol', kind: 'dest', key: b.destinatario })}>D {b.destinatario}</Chip></div></TableCell>,
                   centro: <TableCell key="centro">{b.centroPedido}{b.almacen ? ` / ${b.almacen}` : ''}</TableCell>,
-                  material: <TableCell key="material"><Chip onClick={() => open({ type: 'material', material: b.materialBase })}>{b.materialBase}</Chip>{onDetalleLibros && <button type="button" onClick={(ev) => { ev.stopPropagation(); onDetalleLibros(b.materialBase); }} title="Detalle en libros: Disponibilidad (Libre real), Corta caducidad, Sustituto…" aria-label="Detalle del material en los libros" className="ml-1 inline-flex align-middle text-text-faint hover:text-accent"><Layers className="size-3.5" /></button>}<div className="text-[11px] text-text-faint max-w-64 truncate">{b.descripcionSolicitada}</div>{!precioOculto && e.matPrecioOferta(b.materialBase) > 0 && <div className="text-[11px] text-text">Of. {formatCurrency(e.matPrecioOferta(b.materialBase))}</div>}</TableCell>,
+                  material: <TableCell key="material"><Chip onClick={() => open({ type: 'material', material: b.materialBase })}>{b.materialBase}</Chip>{onDetalleLibros && <button type="button" onClick={(ev) => { ev.stopPropagation(); onDetalleLibros(b.materialBase); }} title="Detalle en libros: Disponibilidad (Libre real), Corta caducidad, Sustituto…" aria-label="Detalle del material en los libros" className="ml-1 inline-flex align-middle text-text-faint hover:text-accent"><Layers className="size-3.5" /></button>}<div className="text-[11px] text-text-faint max-w-64 truncate">{b.descripcionSolicitada}</div>{!precioOculto && <PrecioOfertaTag material={b.materialBase} />}</TableCell>,
                   sector: <TableCell key="sector">{e.matSector(b.materialBase) || '—'}<div className="text-[11px] text-text-faint">{e.matGrupo(b.materialBase)}</div></TableCell>,
                   cantped: <TableCell key="cantped" className="text-right">{formatNumber(b.cantidadPedido)}{verTotal && totalImp(num(b.cantidadPedido), num(b.precio))}</TableCell>,
                   pend: <TableCell key="pend" className="text-right">{formatNumber(b.cantidadPendiente)}{verTotal && totalImp(num(b.cantidadPendiente), num(b.precio))}</TableCell>,
@@ -911,7 +924,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
                   inv1032: celdaAlm('1032'),
                   inv1060: <TableCell key="inv1060" className="text-right">{formatNumber(b.invByCenter['1060'] || 0)}</TableCell>,
                   bloq: <TableCell key="bloq">{b.bloqueado ? <StatePill label={b.bloqueado} cls="amb" /> : '—'}</TableCell>,
-                  estado: <TableCell key="estado"><div className="flex flex-wrap items-center gap-1"><StatePill label={it.status.label} cls={it.status.cls} />{revisionDe(b.materialBase) && <StatePill label={revisionDe(b.materialBase)} cls="amb" />}</div></TableCell>,
+                  estado: <TableCell key="estado"><div className="flex flex-wrap items-center gap-1"><StatePill label={it.status.label} cls={it.status.cls} />{revisionDe(b.materialBase) && <span title={revisionDe(b.materialBase)}><StatePill label={abreviarCondiciones(revisionDe(b.materialBase))} cls="amb" /></span>}</div></TableCell>,
                   tendencia: <TableCell key="tendencia"><TrendBadge t={it.tend} /></TableCell>,
                   ofertable: <TableCell key="ofertable"><OfertableCell o={ofertableDe(b)} /></TableCell>,
                   transmision: <TableCell key="transmision"><TransmisionCell entregas={transmisionDe(b)} estado={estadoTx} hayIndice={indiceTx != null} /></TableCell>,
@@ -958,7 +971,6 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
       </Card>
       ) : (
       <Card className={`${ALTURA_TABLA} flex shrink-0 flex-col overflow-hidden`}>
-        {barraTabla}
         <div ref={scrollRefRaw} className="min-h-0 flex-1 overflow-auto">
           <Table className={zoom.className} wrapperClassName="overflow-visible" resizableKey={`${ns}.raw.cols`}>
             <TableHeader>
@@ -1042,7 +1054,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
                     {vis('fecha') && <TableCell className="whitespace-nowrap text-xs"><span className="inline-flex items-center gap-1"><UrgenciaDot fecha={b.fecha} />{b.fecha || '—'}</span></TableCell>}
                     {vis('cliente') && <TableCell className="max-w-64 truncate">{b.razonSocial} <ClienteOportunidadBadge dest={b.destinatario} /><div className="text-[11px]"><Chip onClick={() => open({ type: 'evol', kind: 'solic', key: b.solicitante })}>S {b.solicitante}</Chip> · <Chip onClick={() => open({ type: 'evol', kind: 'dest', key: b.destinatario })}>D {b.destinatario}</Chip></div></TableCell>}
                     {vis('centro') && <TableCell>{b.centroPedido}{b.almacen ? ` / ${b.almacen}` : ''}</TableCell>}
-                    {vis('material') && <TableCell><Chip onClick={() => open({ type: 'material', material: b.materialBase })}>{b.materialBase}</Chip>{onDetalleLibros && <button type="button" onClick={(ev) => { ev.stopPropagation(); onDetalleLibros(b.materialBase); }} title="Detalle en libros: Disponibilidad (Libre real), Corta caducidad, Sustituto…" aria-label="Detalle del material en los libros" className="ml-1 inline-flex align-middle text-text-faint hover:text-accent"><Layers className="size-3.5" /></button>}<div className="text-[11px] text-text-faint max-w-64 truncate">{b.descripcionSolicitada}</div>{!precioOculto && e.matPrecioOferta(b.materialBase) > 0 && <div className="text-[11px] text-text">Of. {formatCurrency(e.matPrecioOferta(b.materialBase))}</div>}</TableCell>}
+                    {vis('material') && <TableCell><Chip onClick={() => open({ type: 'material', material: b.materialBase })}>{b.materialBase}</Chip>{onDetalleLibros && <button type="button" onClick={(ev) => { ev.stopPropagation(); onDetalleLibros(b.materialBase); }} title="Detalle en libros: Disponibilidad (Libre real), Corta caducidad, Sustituto…" aria-label="Detalle del material en los libros" className="ml-1 inline-flex align-middle text-text-faint hover:text-accent"><Layers className="size-3.5" /></button>}<div className="text-[11px] text-text-faint max-w-64 truncate">{b.descripcionSolicitada}</div>{!precioOculto && <PrecioOfertaTag material={b.materialBase} />}</TableCell>}
                     {vis('sector') && <TableCell>{e.matSector(b.materialBase) || '—'}<div className="text-[11px] text-text-faint">{e.matGrupo(b.materialBase)}</div></TableCell>}
                     {vis('cantped') && <TableCell className="text-right">{formatNumber(b.cantidadPedido)}{verTotal && totalImp(num(b.cantidadPedido), num(b.precio))}</TableCell>}
                     {vis('pend') && <TableCell className="text-right">{formatNumber(b.cantidadPendiente)}{verTotal && totalImp(num(b.cantidadPendiente), num(b.precio))}</TableCell>}
@@ -1071,7 +1083,7 @@ export function SugerenciasPage({ modo = 'sugerencias', onDetalleLibros }: Suger
                       </>
                     )}
                     {vis('bloq') && <TableCell>{b.bloqueado ? <StatePill label={b.bloqueado} cls="amb" /> : '—'}</TableCell>}
-                    {vis('estado') && <TableCell><div className="flex flex-wrap items-center gap-1"><StatePill label={it.status.label} cls={it.status.cls} />{revisionDe(b.materialBase) && <StatePill label={revisionDe(b.materialBase)} cls="amb" />}</div></TableCell>}
+                    {vis('estado') && <TableCell><div className="flex flex-wrap items-center gap-1"><StatePill label={it.status.label} cls={it.status.cls} />{revisionDe(b.materialBase) && <span title={revisionDe(b.materialBase)}><StatePill label={abreviarCondiciones(revisionDe(b.materialBase))} cls="amb" /></span>}</div></TableCell>}
                     {vis('tendencia') && <TableCell><TrendBadge t={it.tend} /></TableCell>}
                     {vis('fuente') && <TableCell>{f ? <StatePill label={f.fuente} cls={/corta/i.test(f.fuente) ? 'rojo' : 'azul'} /> : '—'}</TableCell>}
                     {vis('matsug') && <TableCell>{f ? (<>{f.materialSugerido || '—'}<div className="text-[11px] text-text-faint max-w-56 truncate">{f.descripcionSugerida}</div></>) : '—'}</TableCell>}

@@ -1,7 +1,9 @@
-import { ReportPage, PageHeader } from '@/components/layout/report';
-import { useMemo } from 'react';
+import { ReportPage, PageHeader, FilterBar, PasosAyuda } from '@/components/layout/report';
+import { periodosYTD } from '@/core/comparativoPeriodos';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
+import { useEffect, useMemo } from 'react';
 import { useFacturacionLibros } from '@/modules/analytics/useFacturacionLibros';
-import { Download, TrendingUp, TrendingDown, Minus, DollarSign, PiggyBank, Users, UserPlus, UserCheck, UserMinus, ShieldCheck, Trophy, AlertTriangle, Sparkles, CalendarDays } from 'lucide-react';
+import { Download, TrendingUp, TrendingDown, Minus, DollarSign, PiggyBank, Users, UserPlus, UserCheck, UserMinus, ShieldCheck, Target, Trophy, AlertTriangle, Sparkles, CalendarDays } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MultiSelect } from '@/components/ui/multi-select';
@@ -20,6 +22,9 @@ import { usePanelStore } from '@/store/panelStore';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { analisisDirectivo, buildPeriodo, narrativaDirectivo, serieAnualComparada, serieMensualFiltrada, clientesDeMes, type ClienteMovimiento } from '@/core/analisisDirectivo';
 import { buildAnalisisPredicates, type AnalisisFilters } from '@/core/comercial';
+import { mesKey } from '@/core/resumenFac';
+import { useFacturacionStore } from '@/store/facturacionStore';
+import { cumplimiento, presupuestoEnRango, presupuestoFiltrado, type FiltroPresupuesto, type PresupuestoFiltrado } from '@/core/presupuestoPeriodos';
 
 // ---------------------------------------------------------------------------
 // Convenciones de color (ver skill frontend-design): verde = mejoró, rojo =
@@ -81,6 +86,14 @@ export function AnalisisDirectivoPage() {
   const [materiales, setMateriales] = usePersistedState<string[]>('analisisDirectivo.materiales', []);
   const [periodoA, setPeriodoA] = usePersistedState('analisisDirectivo.periodoA', { desde: '', hasta: '' });
   const [periodoB, setPeriodoB] = usePersistedState('analisisDirectivo.periodoB', { desde: '', hasta: '' });
+  // Sin periodos elegidos: arranca en el año a la fecha (enero..último mes cerrado) contra los mismos meses del año anterior, igual que el YTD del Comparativo.
+  useEffect(() => {
+    if (periodoA.desde || periodoB.desde || !a.mesesDisponibles.length) return;
+    const ytd = periodosYTD(a.mesesDisponibles);
+    if (!ytd) return;
+    setPeriodoA(ytd.A);
+    setPeriodoB(ytd.B);
+  }, [a.mesesDisponibles, periodoA.desde, periodoB.desde, setPeriodoA, setPeriodoB]);
   // Años a comparar en "Evolución anual" — independiente de Periodo A/B, para
   // poder ver TODO el histórico (2024 vs 2025 vs 2026…) aunque A/B solo
   // comparen dos meses puntuales. `null` = todavía no tocado -> todos los
@@ -104,7 +117,7 @@ export function AnalisisDirectivoPage() {
   // Grupo cliente: por defecto TODOS MENOS los grupos que Administración →
   // Filtros excluya (18 = GOBIERNO) cada vez que se entra al módulo (no se
   // persiste); un grupo excluido solo entra si se elige a mano en el filtro.
-  const [grupoClientes, setGrupoClientes, , grupoResumen] = useGruposPorDefecto(grupoClienteOptions);
+  const [grupoClientes, setGrupoClientes, reiniciarGrupos] = useGruposPorDefecto(grupoClienteOptions);
 
   const listo = !!(periodoA.desde && periodoA.hasta && periodoB.desde && periodoB.hasta);
   const filters: AnalisisFilters = useMemo(
@@ -129,6 +142,19 @@ export function AnalisisDirectivoPage() {
     return [...out].sort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a.rf, a.enrich, gerente, sectores, gruposArticulo, materiales]);
+  // ---- Presupuesto con los mismos filtros, hasta donde su detalle lo permite (no existe por material: con Material elegido no se muestra). ----
+  const presupuestoDet = useFacturacionStore((s) => s.presupuestoDet);
+  const ctxPto = useMemo(() => ({ sectorDeGerente: (sec: string, g: string) => a.enrich.sectorDeGerente(sec, g), grupoCliente: (c: string) => a.enrich.grupoCliente(c) || c }), [a.enrich]);
+  const filtroPto = useMemo<FiltroPresupuesto>(() => ({
+    gerente: gerente || undefined, sectores, gruposArticulo,
+    gruposCliente: grupoClientes.length && grupoClientes.length < grupoClienteOptions.length ? grupoClientes : [],
+    conFiltroSinPresupuesto: materiales.length > 0,
+  }), [gerente, sectores, gruposArticulo, grupoClientes, grupoClienteOptions.length, materiales.length]);
+  const ptoRango = (pf: PresupuestoFiltrado, p: { desde: string; hasta: string }) => presupuestoEnRango(pf, mesKey(p.desde), mesKey(p.hasta));
+  const ptoGeneral = useMemo(() => presupuestoFiltrado(presupuestoDet, filtroPto, ctxPto), [presupuestoDet, filtroPto, ctxPto]);
+  const sinPtoMotivo = presupuestoDet.length === 0 ? 'No hay presupuesto cargado.' : materiales.length ? 'El presupuesto no existe por material: quita el filtro de Material para verlo.' : '';
+  const ptoGerente = (g: string) => (sinPtoMotivo ? null : ptoRango(presupuestoFiltrado(presupuestoDet, { ...filtroPto, gerente: g }, ctxPto), periodoB));
+  const ptoGrupoCli = (g: string) => (sinPtoMotivo ? null : ptoRango(presupuestoFiltrado(presupuestoDet, { ...filtroPto, gruposCliente: [g] }, ctxPto), periodoB));
   const materialLabel = (m: string) => { const t = a.rf?.matTexto.get(m); return t ? `${m} · ${t}` : m; };
 
   const resultado = useMemo(() => {
@@ -206,22 +232,27 @@ export function AnalisisDirectivoPage() {
     </Button>
   } />
 
-      <Card className="flex flex-wrap items-center gap-3 p-3">
-        <div title="Acota todo el análisis a los sectores que ese gerente tiene a su cargo (pestaña GERENCIA DE MARCA).">
-          <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
-        </div>
-        <MultiSelect label="Sector" options={sectorOptions} selected={sectores} onChange={setSectores} />
-        <MultiSelect label="Grupo artículo" options={grupoArticuloOptions} selected={gruposArticulo} onChange={setGruposArticulo} />
-        <MultiSelect label="Material" options={materialOptions} selected={materiales} onChange={setMateriales} optionLabel={materialLabel} />
-        <MultiSelect label="Grupo cliente" options={grupoClienteOptions} selected={grupoClientes} onChange={setGrupoClientes} summary={grupoResumen} />
-        <div className="h-6 w-px bg-border" />
+      <FilterBar
+        ayuda={<PasosAyuda pasos={[['Elegir los periodos', 'El Periodo A es la base; el Periodo B se compara contra él.'], ['Filtrar', 'Grupo de cliente arriba; en «Más filtros» están gerente de marca, sector, grupo y material. «Limpiar filtros» regresa todo.']]} />}
+        onClear={() => { setGerente(''); setSectores([]); setGruposArticulo([]); setMateriales([]); reiniciarGrupos(); }}
+        masActivos={(gerente ? 1 : 0) + [sectores, gruposArticulo, materiales].filter((x) => x.length > 0).length}
+        mas={<>
+          <div title="Acota todo el análisis a los sectores que ese gerente tiene a su cargo (pestaña GERENCIA DE MARCA).">
+            <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
+          </div>
+          <MultiSelect label="Sector" options={sectorOptions} selected={sectores} onChange={setSectores} />
+          <MultiSelect label="Grupo artículo" options={grupoArticuloOptions} selected={gruposArticulo} onChange={setGruposArticulo} />
+          <MultiSelect label="Material" options={materialOptions} selected={materiales} onChange={setMateriales} optionLabel={materialLabel} />
+        </>}
+      >
+        <GrupoClienteFilter opciones={grupoClienteOptions} seleccion={grupoClientes} onChange={setGrupoClientes} />
         <div title="Periodo base de la comparación — normalmente el más antiguo (ej. el año o mes pasado).">
           <MonthRangeFilter label="Periodo A" desde={periodoA.desde} hasta={periodoA.hasta} onChange={setPeriodoA} />
         </div>
         <div title="Periodo que se compara contra el A — normalmente el más reciente (ej. el año o mes actual).">
           <MonthRangeFilter label="Periodo B" desde={periodoB.desde} hasta={periodoB.hasta} onChange={setPeriodoB} />
         </div>
-      </Card>
+      </FilterBar>
 
       {!listo && <EmptyState title="Elige los dos periodos a comparar." description="Periodo A = base, Periodo B = el que se compara contra A (por ejemplo, el año pasado vs. el actual)." />}
 
@@ -236,7 +267,7 @@ export function AnalisisDirectivoPage() {
 
           <div>
             <p className="mb-2 text-sm font-semibold text-text-muted">Finanzas</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <StatTile
                 icon={DollarSign} label={`Venta ${labelB}`} value={formatCurrency(resultado.totalB.imp)}
                 deltaFrom={resultado.totalA.imp} deltaTo={resultado.totalB.imp} sub={`vs ${labelA}`}
@@ -252,6 +283,19 @@ export function AnalisisDirectivoPage() {
                 sub={`Penetración ${resultado.penetracion.universo ? ((resultado.penetracion.activosB / resultado.penetracion.universo) * 100).toFixed(1) : '0'}% de ${formatNumber(resultado.penetracion.universo)}`}
                 hint="Clientes con al menos una compra en el periodo B, sobre el universo total de clientes con historial de compra."
               />
+              {(() => {
+                const ptoB = sinPtoMotivo ? null : ptoRango(ptoGeneral, periodoB);
+                const ptoA = sinPtoMotivo ? null : ptoRango(ptoGeneral, periodoA);
+                const cB = cumplimiento(resultado.totalB.imp, ptoB);
+                const cA = cumplimiento(resultado.totalA.imp, ptoA);
+                return (
+                  <StatTile
+                    icon={Target} label={`Cumplimiento ${labelB}`} value={cB == null ? '—' : `${(cB * 100).toFixed(1)}%`}
+                    sub={sinPtoMotivo || (ptoB == null ? 'Sin presupuesto en el periodo' : `Presupuesto ${formatCurrency(ptoB)}${cA != null ? ` · ${labelA}: ${(cA * 100).toFixed(1)}%` : ''}`)}
+                    hint="Venta del periodo B ÷ presupuesto del periodo B, con Gerente, Sector, Grupo artículo y Grupo cliente aplicados. El presupuesto existe por sector / grupo de material / grupo de cliente / ejecutivo; no por material ni por cliente."
+                  />
+                );
+              })()}
             </div>
           </div>
 
@@ -333,19 +377,22 @@ export function AnalisisDirectivoPage() {
               {resultado.porGerente.length > 1 && (
                 <Card className="p-4">
                   <p className="mb-2 text-sm font-semibold text-text-muted">Por gerente de marca</p>
-                  <ComparativoTable rows={resultado.porGerente} nombreDe={(g) => g.gerente} labelA={labelA} labelB={labelB} />
+                  <ComparativoTable rows={resultado.porGerente} nombreDe={(g) => g.gerente} labelA={labelA} labelB={labelB} ptoDe={sinPtoMotivo ? undefined : (g) => ptoGerente(g.gerente)} />
                 </Card>
               )}
               {resultado.porGrupoCliente.length > 1 && (
                 <Card className="p-4">
                   <p className="mb-2 text-sm font-semibold text-text-muted" title="Grupo de cliente (Gpo. Cte. del catálogo) — respeta el filtro de Grupo cliente elegido arriba.">Por grupo de cliente</p>
-                  <ComparativoTable rows={resultado.porGrupoCliente} nombreDe={(g) => g.grupo} labelA={labelA} labelB={labelB} />
+                  <ComparativoTable rows={resultado.porGrupoCliente} nombreDe={(g) => g.grupo} labelA={labelA} labelB={labelB} ptoDe={sinPtoMotivo ? undefined : (g) => ptoGrupoCli(g.grupo)} />
                 </Card>
               )}
             </div>
           )}
 
-          <ClientesSection resultado={resultado} labelA={labelA} labelB={labelB} deterioroCard={
+          <ClientesSection resultado={resultado} labelA={labelA} labelB={labelB}
+            onCliente={(code) => openPanel({ type: 'evol', kind: 'solic', key: code })}
+            onEjecutivo={(gpoVdor) => openPanel({ type: 'colaboradorPto', gpoVdor, lo: mesKey(resultado.periodoB.desde), hi: mesKey(resultado.periodoB.hasta), filtros: [] })}
+            deterioroCard={
               <Card className="border-danger/30 p-4">
                 <p
                   className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-danger"
@@ -355,25 +402,36 @@ export function AnalisisDirectivoPage() {
                 </p>
                 <p className="mb-2 text-[11px] text-text-faint">Ordenado por lo que facturaba (12m previos a su última compra)</p>
                 {resultado.deterioro.length ? (
-                  <div className="max-h-96 overflow-y-auto pr-1 text-xs">
-                    <div className="sticky top-0 z-10 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-border bg-bg-elevated pb-1 text-[11px] font-medium text-text-faint">
-                      <span>Cliente</span>
-                      <span className="text-right" title="Meses desde su última compra">Sin comprar</span>
-                      <span className="text-right" title="Facturado en los 12 meses previos a su última compra">Total 12m</span>
-                      <span className="text-right" title="Total 12m ÷ 12">Prom./mes</span>
-                    </div>
-                    {resultado.deterioro.map((c) => (
-                      <div
-                        key={c.code}
-                        className="grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-x-3 border-b border-border/60 py-1"
-                        title={`${c.razon || c.code}${c.ejec ? ` · ${c.ejec}` : ''}${c.grupo ? ` · ${c.grupo}` : ''}\nÚltima compra: ${c.ultimaCompra}`}
-                      >
-                        <span className="min-w-0 truncate">{c.razon || c.code}</span>
-                        <span className="text-right text-danger tabular-nums">{c.sinComprar}m</span>
-                        <span className="text-right font-medium tabular-nums">{formatCurrency(c.total)}</span>
-                        <span className="text-right tabular-nums text-text-muted">{formatCurrency(c.promMensual)}</span>
-                      </div>
-                    ))}
+                  <div className="max-h-80 overflow-y-auto pr-1 text-xs">
+                    {/* Una sola tabla (no un grid por fila): así las columnas quedan alineadas entre renglones. */}
+                    <table className="w-full table-fixed border-collapse">
+                      <colgroup><col /><col className="w-[4.5rem]" /><col className="w-[6.5rem]" /><col className="w-[6rem]" /></colgroup>
+                      <thead className="sticky top-0 z-10 bg-bg-elevated text-[11px] font-medium text-text-faint">
+                        <tr className="border-b border-border">
+                          <th className="pb-1 text-left font-medium">Cliente</th>
+                          <th className="pb-1 text-right font-medium" title="Meses desde su última compra">Sin comprar</th>
+                          <th className="pb-1 text-right font-medium" title="Facturado en los 12 meses previos a su última compra">Total 12m</th>
+                          <th className="pb-1 text-right font-medium" title="Total 12m ÷ 12">Prom./mes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {resultado.deterioro.map((c) => (
+                          <tr
+                            key={c.code}
+                            className="cursor-pointer border-b border-border/60 hover:bg-bg-inset focus-visible:bg-bg-inset focus-visible:outline-none"
+                            tabIndex={0}
+                            onClick={() => openPanel({ type: 'evol', kind: 'solic', key: c.code })}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPanel({ type: 'evol', kind: 'solic', key: c.code }); } }}
+                            title={`${c.razon || c.code}${c.ejec ? ` · ${c.ejec}` : ''}${c.grupo ? ` · ${c.grupo}` : ''}\nÚltima compra: ${c.ultimaCompra}\nClic para ver su detalle`}
+                          >
+                            <td className="truncate py-1">{c.razon || c.code}</td>
+                            <td className="py-1 text-right text-danger tabular-nums">{c.sinComprar}m</td>
+                            <td className="py-1 text-right font-medium tabular-nums">{formatCurrency(c.total)}</td>
+                            <td className="py-1 text-right tabular-nums text-text-muted">{formatCurrency(c.promMensual)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ) : <p className="text-xs text-text-muted">Sin clientes en riesgo con estos filtros.</p>}
               </Card>
@@ -384,11 +442,13 @@ export function AnalisisDirectivoPage() {
   );
 }
 
-function ComparativoTable<T extends { a: { imp: number }; b: { imp: number } }>({ rows, nombreDe, labelA, labelB }: {
+function ComparativoTable<T extends { a: { imp: number }; b: { imp: number } }>({ rows, nombreDe, labelA, labelB, ptoDe }: {
   rows: T[];
   nombreDe: (row: T) => string;
   labelA: string;
   labelB: string;
+  /** Presupuesto del periodo B de la fila (null = sin presupuesto). Sin él no se muestra la columna. */
+  ptoDe?: (row: T) => number | null;
 }) {
   return (
     <Table>
@@ -398,6 +458,7 @@ function ComparativoTable<T extends { a: { imp: number }; b: { imp: number } }>(
           <TableHead className="text-right">{`Venta ${labelA}`}</TableHead>
           <TableHead className="text-right">{`Venta ${labelB}`}</TableHead>
           <TableHead className="text-right" title="Variación porcentual de venta entre los dos periodos.">Δ%</TableHead>
+          {ptoDe && <TableHead className="text-right" title={`Venta ${labelB} ÷ presupuesto ${labelB}`}>{`Cumpl. ${labelB}`}</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -409,6 +470,15 @@ function ComparativoTable<T extends { a: { imp: number }; b: { imp: number } }>(
               <TableCell className="text-right">{formatCurrency(row.a.imp)}</TableCell>
               <TableCell className="text-right">{formatCurrency(row.b.imp)}</TableCell>
               <TableCell className={cn('flex items-center justify-end gap-1 text-right font-medium', deltaTone(p))}><DeltaIcon p={p} />{pctTxt(row.a.imp, row.b.imp)}</TableCell>
+              {ptoDe && (() => {
+                const pto = ptoDe(row);
+                const c = cumplimiento(row.b.imp, pto);
+                return (
+                  <TableCell className={cn('text-right tabular-nums', c == null ? 'text-text-faint' : c >= 1 ? 'text-success' : c >= 0.9 ? 'text-warning' : 'text-danger')} title={pto == null ? 'Sin presupuesto en el periodo' : `Presupuesto ${formatCurrency(pto)}`}>
+                    {c == null ? '—' : `${(c * 100).toFixed(1)}%`}
+                  </TableCell>
+                );
+              })()}
             </TableRow>
           );
         })}
@@ -424,7 +494,7 @@ type Resultado = NonNullable<ReturnType<typeof analisisDirectivo>>;
  * composición de la cartera, las listas COMPLETAS de altas/recuperados/bajas
  * con su impacto en $, el riesgo de deterioro, la concentración (top 10),
  * la vista por ejecutivo y por grupo de cliente. */
-function ClientesSection({ resultado, labelA, labelB, deterioroCard }: { resultado: Resultado; labelA: string; labelB: string; deterioroCard: React.ReactNode }) {
+function ClientesSection({ resultado, labelA, labelB, deterioroCard, onCliente, onEjecutivo }: { resultado: Resultado; labelA: string; labelB: string; deterioroCard: React.ReactNode; onCliente: (code: string) => void; onEjecutivo: (gpoVdor: string) => void }) {
   const { cartera: c, puente: p } = resultado;
   const ventaB = p.ventaB;
   const pctDeB = (n: number) => (ventaB ? `${((n / ventaB) * 100).toFixed(1)}% de la venta ${labelB}` : '');
@@ -503,12 +573,12 @@ function ClientesSection({ resultado, labelA, labelB, deterioroCard }: { resulta
             Los 10 principales concentran <span className={cn('font-semibold', resultado.concentracionTop10 >= 60 ? 'text-danger' : 'text-text')}>{resultado.concentracionTop10.toFixed(0)}%</span> de la venta de {labelB}
             {resultado.concentracionTop10 >= 60 ? ' — cartera muy concentrada, riesgo si uno cae.' : '.'}
           </p>
-          <TopClientes rows={resultado.topClientes} />
+          <TopClientes rows={resultado.topClientes} onCliente={onCliente} />
         </Card>
         <Card className="p-4">
           <p className="text-xs font-semibold text-text-muted" title="Cada ejecutivo con su venta A vs B y cuántos clientes ganó, recuperó o perdió.">Por ejecutivo</p>
           <p className="mb-2 text-[11px] text-text-faint">Venta, variación y movimiento de clientes de cada cartera.</p>
-          <PorEjecutivo rows={resultado.porEjecutivo} />
+          <PorEjecutivo rows={resultado.porEjecutivo} onEjecutivo={onEjecutivo} />
         </Card>
       </div>
 
@@ -624,7 +694,7 @@ const ESTADO_TXT: Record<string, { txt: string; cls: string }> = {
   retenido: { txt: 'Retenido', cls: 'bg-bg-inset text-text-faint' },
 };
 
-function TopClientes({ rows }: { rows: Resultado['topClientes'] }) {
+function TopClientes({ rows, onCliente }: { rows: Resultado['topClientes']; onCliente: (code: string) => void }) {
   if (!rows.length) return <p className="text-xs text-text-muted">Sin ventas en el periodo B.</p>;
   const max = Math.max(...rows.map((r) => r.share), 1);
   return (
@@ -632,7 +702,7 @@ function TopClientes({ rows }: { rows: Resultado['topClientes'] }) {
       {rows.map((r, i) => {
         const d = r.impB - r.impA;
         return (
-          <div key={r.code} className="grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-2 border-b border-border/60 py-1.5" title={`${r.razon || r.code}${r.ejec ? ` · ${r.ejec}` : ''}${r.grupo ? ` · ${r.grupo}` : ''}\nA: ${formatCurrency(r.impA)} → B: ${formatCurrency(r.impB)}`}>
+          <div role="button" tabIndex={0} key={r.code} onClick={() => onCliente(r.code)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCliente(r.code); } }} className="grid w-full cursor-pointer grid-cols-[1.25rem_1fr_auto] items-center gap-x-2 border-b border-border/60 py-1.5 text-left hover:bg-bg-inset focus-visible:bg-bg-inset focus-visible:outline-none" title={`${r.razon || r.code}${r.ejec ? ` · ${r.ejec}` : ''}${r.grupo ? ` · ${r.grupo}` : ''}\nA: ${formatCurrency(r.impA)} → B: ${formatCurrency(r.impB)}\nClic para ver su detalle`}>
             <span className="text-[11px] tabular-nums text-text-faint">{i + 1}</span>
             <div className="min-w-0">
               <p className="flex items-center gap-1.5">
@@ -658,7 +728,7 @@ function TopClientes({ rows }: { rows: Resultado['topClientes'] }) {
   );
 }
 
-function PorEjecutivo({ rows }: { rows: Resultado['porEjecutivo'] }) {
+function PorEjecutivo({ rows, onEjecutivo }: { rows: Resultado['porEjecutivo']; onEjecutivo: (gpoVdor: string) => void }) {
   if (!rows.length) return <p className="text-xs text-text-muted">Sin datos por ejecutivo.</p>;
   return (
     <div>
@@ -677,7 +747,13 @@ function PorEjecutivo({ rows }: { rows: Resultado['porEjecutivo'] }) {
           {rows.map((e) => {
             const p = pct(e.a, e.b);
             return (
-              <TableRow key={e.ejecutivo}>
+              <TableRow
+                key={e.ejecutivo}
+                className={e.gpoVdor ? 'cursor-pointer focus-visible:bg-bg-inset focus-visible:outline-none' : undefined}
+                tabIndex={e.gpoVdor ? 0 : undefined}
+                onClick={e.gpoVdor ? () => onEjecutivo(e.gpoVdor) : undefined}
+                onKeyDown={e.gpoVdor ? (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onEjecutivo(e.gpoVdor); } } : undefined}
+              >
                 <TableCell className="max-w-40 truncate" title={`${e.ejecutivo} · ${e.activosB} clientes activos`}>{e.ejecutivo}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatCurrency(e.b)}</TableCell>
                 <TableCell className={cn('text-right font-medium tabular-nums', deltaTone(p))}>{pctTxt(e.a, e.b)}</TableCell>

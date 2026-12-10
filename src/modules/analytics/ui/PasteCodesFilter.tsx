@@ -1,3 +1,4 @@
+import { claveCodigo } from '@/lib/text';
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardPaste } from 'lucide-react';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -17,16 +18,19 @@ export function parseCodesPaste(text: string): string[] {
   )];
 }
 
+/** Un código pegado y el de la fila se comparan igual: sin ceros a la izquierda y sin distinguir mayúsculas. */
+const comparable = (c: string | undefined): string => claveCodigo(c).toUpperCase();
+
 /** Set de comparación case-insensitive para `matchesCodes`. */
 function upperSet(codes: string[]): Set<string> {
-  return new Set(codes.map((c) => c.trim().toUpperCase()));
+  return new Set(codes.map(comparable));
 }
 
 /** true si `value` coincide con alguno de los códigos pegados (o si no hay
  * ninguno pegado — sin códigos, no filtra nada). Case-insensitive, trim. */
 export function matchesCodes(codes: string[], value: string): boolean {
   if (!codes.length) return true;
-  return upperSet(codes).has((value ?? '').trim().toUpperCase());
+  return upperSet(codes).has(comparable(value));
 }
 
 /** Igual que `matchesCodes`, pero para una fila que puede tener varios
@@ -35,7 +39,7 @@ export function matchesCodes(codes: string[], value: string): boolean {
 export function matchesAnyCode(codes: string[], values: (string | undefined)[]): boolean {
   if (!codes.length) return true;
   const set = upperSet(codes);
-  return values.some((v) => v && set.has(v.trim().toUpperCase()));
+  return values.some((v) => v && set.has(comparable(v)));
 }
 
 /**

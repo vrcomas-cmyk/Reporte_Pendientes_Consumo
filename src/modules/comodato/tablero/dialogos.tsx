@@ -87,7 +87,7 @@ function FichaCliente({ razon, onClose }: { razon: string; onClose: () => void }
           </div>
         ))}
       </div>
-      <Seccion titulo="📈 Evolución mensual de este cliente"><EvolucionMini cliCod={cod} /></Seccion>
+      <Seccion titulo="Evolución mensual de este cliente"><EvolucionMini cliCod={cod} /></Seccion>
       <Tabla
         cols={[{ t: 'Equipo' }, { t: 'Tipo' }, { t: 'Piezas en comodato', num: true }, { t: 'Estado' }, { t: 'Tendencia' }, { t: 'ROI (veces)', num: true }, { t: 'Penúltimo mes' }, { t: 'Importe penúltimo', num: true }, { t: 'Importe último / Δ', num: true }, { t: 'Penúltima entrega' }, { t: 'Piezas penúltima entrega', num: true }, { t: 'Piezas última entrega / Δ', num: true }, { t: 'Acción sugerida' }]}
         filas={recs.map((d, i) => (
@@ -142,9 +142,9 @@ function FichaCanister({ desc, cod, onClose }: { desc: string; cod: string; onCl
         <Kpi label="Margen" value={fmt(mar)} sub={`${pct(mar, fac)} s/venta`} />
         <Kpi label="ROI" value={`${(inv ? mar / inv : 0).toFixed(1)}x`} />
       </KpiGrid>
-      <Seccion titulo="📈 Evolución mensual — Facturación vs Comodato (este canister)"><EvolucionMini equipoCod={cod} alto={260} /></Seccion>
+      <Seccion titulo="Evolución mensual — Facturación vs Comodato (este canister)"><EvolucionMini equipoCod={cod} alto={260} /></Seccion>
       <Tabla
-        titulo="💧 Facturación por bolsa (consumible)"
+        titulo="Facturación por bolsa (consumible)"
         cols={[{ t: 'Bolsa' }, { t: 'Clientes que la compran', num: true }, { t: 'Bolsas facturadas', num: true }, { t: 'Importe vendido', num: true }, { t: 'Margen total', num: true }, { t: '% de margen', num: true }, { t: 'Precio promedio por bolsa', num: true }]}
         filas={bolsasEq.length ? bolsasEq.map((d, i) => (
           <TableRow key={i}>
@@ -160,11 +160,11 @@ function FichaCanister({ desc, cod, onClose }: { desc: string; cod: string; onCl
         maxH="max-h-60"
       />
       <div className="grid gap-3 lg:grid-cols-2">
-        <Seccion titulo="🏷️ Facturación por grupo de cliente" hint="(clic filtra)"><BarrasH datos={grupos} formato={(n) => fmt(n)} etiqueta="Facturación" onClick={(g) => { aplicar({ equipo: desc, grupo: g }); onClose(); }} /></Seccion>
+        <Seccion titulo="Facturación por grupo de cliente" hint="(clic filtra)"><BarrasH datos={grupos} formato={(n) => fmt(n)} etiqueta="Facturación" onClick={(g) => { aplicar({ equipo: desc, grupo: g }); onClose(); }} /></Seccion>
         <Seccion titulo="Facturación por status" hint="(clic filtra)"><DonaChart datos={estados} formato={fmt} etiqueta="Facturación" descripciones={DESC_STATUS} onClick={(s) => { aplicar({ equipo: desc, status: s }); onClose(); }} /></Seccion>
       </div>
       <Tabla
-        titulo="📌 Resumen por status"
+        titulo="Resumen por status"
         cols={[{ t: 'Estado' }, { t: 'Equipos asignados', num: true }, { t: 'Inversión en comodato', num: true }, { t: 'Facturación acumulada', num: true }, { t: 'Margen acumulado', num: true }, { t: 'ROI (veces)', num: true }]}
         filas={[...porStatus.entries()].sort((a, b) => b[1].fac - a[1].fac).map(([k, v]) => (
           <TableRow key={k}><TableCell><Pill s={k} /></TableCell><TableCell className="text-right tabular-nums">{v.n}</TableCell><TableCell className="text-right tabular-nums">{fmt(v.inv)}</TableCell><TableCell className="text-right tabular-nums">{fmt(v.fac)}</TableCell><TableCell className="text-right tabular-nums">{fmt(v.mar)}</TableCell><TableCell className="text-right"><RoiCell v={v.inv ? v.mar / v.inv : 0} /></TableCell></TableRow>
@@ -215,7 +215,7 @@ function DetalleMes({ periodo, cliCod, equipoCod, metric }: { periodo: string; c
   const totImp = sum('imp');
   return (
     <div className="flex flex-col gap-4">
-      <Encabezado titulo={`📆 ${lblMes(periodo)} — detalle por cliente`} sub={`${entradas.length} cliente(s) con actividad en el mes${equipoCod ? ` · equipo ${equipoCod}` : ''} · clic en un cliente para ver su ficha completa`} />
+      <Encabezado titulo={`${lblMes(periodo)} — detalle por cliente`} sub={`${entradas.length} cliente(s) con actividad en el mes${equipoCod ? ` · equipo ${equipoCod}` : ''} · clic en un cliente para ver su ficha completa`} />
       <KpiGrid cols={4}>
         <Kpi label="Facturación del mes" value={fmt(totImp)} />
         <Kpi label="Margen del mes" value={fmt(sum('mar'))} />

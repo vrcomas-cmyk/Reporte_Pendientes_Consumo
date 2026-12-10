@@ -1,3 +1,4 @@
+import { claveCodigo } from '@/lib/text';
 import type {
   Ejecutivo,
   GerenciaMarca,
@@ -69,7 +70,7 @@ export function mapEjecutivo(r: Row): Ejecutivo {
 
 export function mapMaterial(r: Row): Material {
   return {
-    material: str(r['Material']),
+    material: claveCodigo(r['Material']),
     textoBreve: str(r['Texto breve de material']),
     sector: str(r['Sector']),
     descrSector: str(r['Descr. Sector']),
@@ -107,7 +108,7 @@ export function mapInvConsolidado(r: Row): InvConsolidadoRow {
     sector: str(r['Sector']),
     grupo: str(r['Grupo']),
     condicion: str(r['Condicion']),
-    material: str(r['Material']),
+    material: claveCodigo(r['Material']),
     textoBreve: str(r['Texto breve de material']),
     disponible31_30: num(r['Disponible 1031-1030']),
     disponible31_32: num(r['Disponible 1031-1032']),
@@ -122,7 +123,7 @@ export function mapInvConsolidado(r: Row): InvConsolidadoRow {
 export function mapInvDetalle(r: Row): InvDetalleRow {
   const fecha = r['FechaCaducidad'];
   return {
-    material: str(r['Material']),
+    material: claveCodigo(r['Material']),
     textoBreve: str(r['Texto breve de material']),
     centro: str(r['Centro']),
     almacen: str(r['Almacén']),
@@ -208,8 +209,8 @@ export function mapSugerencia(r: Row): Sugerencia {
     razonSocial: str(r['Razón Social']),
     centroPedido: str(r['Centro pedido']),
     almacen: str(r['Almacén']),
-    materialSolicitado: str(r['Material solicitado']),
-    materialBase: str(r['Material base']),
+    materialSolicitado: claveCodigo(r['Material solicitado']),
+    materialBase: claveCodigo(r['Material base']),
     descripcionSolicitada: str(r['Descripción solicitada']),
     cantidadPedido: num(r['Cantidad pedido']),
     cantidadPendiente: num(r['Cantidad pendiente']),
@@ -217,7 +218,7 @@ export function mapSugerencia(r: Row): Sugerencia {
     precio: num(r['Precio']),
     consumoPromedio: num(r['Consumo promedio']),
     fuente: str(r['Fuente']),
-    materialSugerido: str(r['Material sugerido']),
+    materialSugerido: claveCodigo(r['Material sugerido']),
     descripcionSugerida: str(r['Descripción sugerida']),
     centroSugerido: str(r['Centro sugerido']),
     almacenSugerido: str(r['Almacén sugerido']),
@@ -240,7 +241,7 @@ export function mapResumenSinSugerencia(r: Row): ResumenSinSugerenciaRow {
     centro: str(r['Centro']),
     almacen: str(r['Almacen']),
     pedidos: str(r['Pedidos']),
-    material: str(r['Material']),
+    material: claveCodigo(r['Material']),
     descripcion: str(r['Descripcion']),
     cantidadPendiente: num(r['Cantidad_Pendiente']),
     importePendiente: num(r['Importe_Pendiente']),
@@ -259,7 +260,7 @@ export function mapResumenFac(r: Row): ResumenFacRow {
     solicitante: str(r['Solicitante']),
     razonSocial: str(r['Razón Social']),
     destinatario: str(r['Destinatario']),
-    material: str(r['Material']),
+    material: claveCodigo(r['Material']),
     textoMaterial: str(r['Texto de material']),
     mesAno: mesCanon(r['Mes y año']),
     cantidadFacturada: num(r['Cantidad facturada']),
@@ -280,7 +281,7 @@ export function mapFacMensualCam(r: Row): FacMensualCamRow {
   return {
     centro: str(pick(r, 'Centro')),
     almacen: str(pick(r, 'Almacén')),
-    material: str(pick(r, 'Material')),
+    material: claveCodigo(pick(r, 'Material')),
     textoMaterial: str(pick(r, 'Texto de material')),
     mesAno: mesCanon(pick(r, 'Mes y año')),
     cantidad: num(pick(r, 'Cantidad facturada')),
@@ -292,7 +293,7 @@ export function mapFacMensualCam(r: Row): FacMensualCamRow {
  * acento y a "Descripcion DEGASA" vs "Descripción DEGASA" (ver `pick`). */
 export function mapIncrementoCosto(r: Row): IncrementoCostoRow {
   return {
-    material: str(pick(r, 'Código') ?? r['Codigo']),
+    material: claveCodigo(pick(r, 'Código') ?? r['Codigo']),
     descripcion: str(pick(r, 'Descripcion DEGASA')),
     sector: str(r['Sector']),
     grupoArticulo: str(pick(r, 'Grupo Articulo')),

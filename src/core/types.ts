@@ -66,6 +66,8 @@ export interface InvConsolidadoRow {
 /** Lot-level inventory detail, from "InvDetalle" (catalog) and
  *  "Detalle Lotes Corta Caducidad" (daily report) — same shape. */
 export interface InvDetalleRow {
+  /** Lote de corta caducidad que se oferta a precio normal (no pide precio autorizado). */
+  precioNormal?: boolean;
   material: string;
   textoBreve: string;
   centro: string;

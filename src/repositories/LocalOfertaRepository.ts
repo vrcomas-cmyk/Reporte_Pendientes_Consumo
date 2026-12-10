@@ -9,6 +9,9 @@ export class LocalOfertaRepository implements OfertaRepository {
   async addOferta(o: Oferta): Promise<number> {
     return (await db.ofertas.put(o)) as number;
   }
+  async deleteOferta(id: number): Promise<void> {
+    await db.ofertas.delete(id);
+  }
   async updateOferta(id: number, patch: Partial<Oferta>): Promise<void> {
     await db.ofertas.update(id, patch);
   }

@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { mapEjecutivo, mapMaterial, mapInvConsolidado, mapInvDetalle } from '@/core/mappers';
 import { roleOf } from '@/core/roleDetection';
 import { buildAnalysisResult, findSheetByRole } from '@/core/buildAnalysisResult';
+import { fijarReglaCc, type ReglaCc } from '@/core/reglaCortaCaducidad';
 import type { CatalogSnapshot, AnalysisResult, AppSettings, SheetRole, DetectedSheet } from '@/core/types';
 
 // This worker never blocks the UI thread: all xlsx parsing and aggregation
@@ -205,8 +206,9 @@ async function handleBuildFromSheets(req: Extract<WorkerRequest, { type: 'build-
   }
 }
 
-self.addEventListener('message', (ev: MessageEvent<WorkerRequest | { id: string; type: 'cancel' }>) => {
+self.addEventListener('message', (ev: MessageEvent<(WorkerRequest & { reglaCc?: ReglaCc }) | { id: string; type: 'cancel' }>) => {
   const data = ev.data;
+  if (data.type !== 'cancel' && data.reglaCc) fijarReglaCc(data.reglaCc);
   if (data.type === 'cancel') {
     cancelled.add(data.id);
     return;

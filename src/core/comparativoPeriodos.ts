@@ -261,6 +261,32 @@ export function compararPeriodos(
   return { filas, total, materiales, faltantes };
 }
 
+// ---- YTD: año a la fecha contra los mismos meses del año anterior -------------------------------------------------------------------------
+
+export interface PeriodosYTD {
+  A: Periodo;
+  B: Periodo;
+  /** El rango incluye el mes en curso (venta incompleta en ambos lados de la comparación). */
+  incluyeMesEnCurso: boolean;
+  /** Meses del rango sin ningún dato de facturación (en A o en B): la comparación de esos meses no es válida. */
+  mesesFaltantes: string[];
+}
+
+/** B = enero..M del año actual, A = enero..M del año anterior. M = último mes CERRADO (el mes de `hoy` no cuenta) salvo con `incluirMesEnCurso`.
+ * En enero sin incluir el mes en curso no hay meses cerrados del año: devuelve null. */
+export function periodosYTD(meses: readonly string[], hoy: Date = new Date(), incluirMesEnCurso = false): PeriodosYTD | null {
+  const anio = hoy.getFullYear();
+  const mesHoy = hoy.getMonth() + 1;
+  const fin = incluirMesEnCurso ? mesHoy : mesHoy - 1;
+  if (fin < 1) return null;
+  const B: Periodo = { desde: `01/${anio}`, hasta: `${mm(fin)}/${anio}` };
+  const A: Periodo = { desde: `01/${anio - 1}`, hasta: `${mm(fin)}/${anio - 1}` };
+  const conDatos = new Set(meses.map((m) => mesKey(m)));
+  const mesesFaltantes: string[] = [];
+  for (const y of [anio - 1, anio]) for (let m = 1; m <= fin; m++) { const k = `${mm(m)}/${y}`; if (!conDatos.has(mesKey(k))) mesesFaltantes.push(k); }
+  return { A, B, incluyeMesEnCurso: incluirMesEnCurso, mesesFaltantes };
+}
+
 // ---- un solo periodo (sin comparar) ------------------------------------------------------------------------------------------------------
 
 /** Año en curso: de enero del último año con datos hasta el último mes con datos. */
@@ -293,4 +319,31 @@ export function serieMensualMaterial(rf: RFIndex, material: string, p: Periodo):
     out.push({ mes, cant, imp, precio: cant > 0 && imp > 0 ? imp / cant : 0 });
   }
   return out;
+}
+
+// ---- Grupo de cliente ---------------------------------------------------------------------------------------------------------------------
+
+/** El mismo índice de facturación, pero solo con las filas de los grupos de cliente `permitidos` (nombre, tal como lo muestra el filtro; sin grupo =
+ * '(sin grupo)'). Rehace la serie por material (`mat`) y las filas (`rows`, de donde salen los precios mínimo / máximo); lo demás queda igual.
+ * `permitidos` vacío = sin filtro (devuelve el mismo índice). */
+export function rfPorGruposCliente(rf: RFIndex, permitidos: readonly string[], grupoDe: (gpoCte: string) => string): RFIndex {
+  if (!permitidos.length) return rf;
+  const ok = new Set(permitidos);
+  const rows = rf.rows.filter((r) => ok.has(grupoDe(String(r.gpoCte ?? '').trim()) || '(sin grupo)'));
+  const porMat = new Map<string, Map<string, { mes: string; cant: number; imp: number }>>();
+  for (const r of rows) {
+    const mes = mesCanon(r.mesAno);
+    if (!esMesValido(mes)) continue;
+    const mat = norm(r.material);
+    if (!mat) continue;
+    let m = porMat.get(mat);
+    if (!m) { m = new Map(); porMat.set(mat, m); }
+    const p = m.get(mes) ?? { mes, cant: 0, imp: 0 };
+    p.cant += num(r.cantidadFacturada);
+    p.imp += num(r.importeFacturado);
+    m.set(mes, p);
+  }
+  const mat = new Map<string, Serie>();
+  porMat.forEach((m, k) => mat.set(k, [...m.values()].sort((a, b) => mesKey(a.mes) - mesKey(b.mes))));
+  return { ...rf, rows, mat };
 }

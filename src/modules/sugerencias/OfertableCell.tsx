@@ -1,4 +1,5 @@
 import type { Ofertable } from '@/core/invCondicionLibros';
+import { abreviarCondiciones } from '@/core/abreviarCondiciones';
 import { formatNumber } from '@/lib/utils';
 import { StatePill } from '@/modules/analytics/ui';
 
@@ -7,7 +8,7 @@ import { StatePill } from '@/modules/analytics/ui';
 export function OfertableCell({ o }: { o: Ofertable | null }) {
   if (!o?.tiene) return <span className="text-text-faint">—</span>;
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1 [&>span]:whitespace-nowrap">
       {o.corta.n > 0 && (
         <span title={`${o.corta.n} lote(s) de corta caducidad con existencia: ${formatNumber(o.corta.cantidad)} u.`}>
           <StatePill label={`CC ${o.corta.n} · ${formatNumber(o.corta.cantidad)}`} cls="rojo" />
@@ -20,7 +21,7 @@ export function OfertableCell({ o }: { o: Ofertable | null }) {
       )}
       {o.revision && (
         <span title={`Material en la pestaña Revision: ${o.revision}`}>
-          <StatePill label={o.revision} cls="amb" />
+          <StatePill label={abreviarCondiciones(o.revision)} cls="amb" />
         </span>
       )}
       {o.sustitutos > 0 && (

@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PrecioOfertaTag } from '@/modules/analytics/ui/PrecioOfertaTag';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
 import { useZonaAcceso } from '@/hooks/useZonaAcceso';
+import { AvisoSinZona } from '@/components/AvisoSinZona';
 import { useFaseFacturacion } from '@/modules/analytics/faseFacturacion';
 import { useFacFuenteStore } from '@/store/facFuenteStore';
 import { conFacturacion } from '@/modules/analytics/facturacionAnalytics';
@@ -42,7 +45,7 @@ import { FacPorNivel } from './FacPorNivel';
 import { CumplimientoPresupuesto } from './CumplimientoPresupuesto';
 import { dimensionesPorVendedor, filtrarPresupuestoDet, filtrarVentasPto, nombreCoincide, ptoPorMes, ventasPtoDesdeRF, type DimCumplimiento, type ResolverPto } from '@/core/ventasPto';
 import { toast } from '@/store/toastStore';
-import { ReportPage, PageHeader, ExportButton, FilterBar, FilterSelect, SegmentedControl, ComparisonCard, KpiBand, ResumenColapsable, CollapsibleCard, CalculandoIndices, ALTURA_TABLA, SIN_DATOS } from '@/components/layout/report';
+import { ReportPage, PageHeader, ExportButton, FilterBar, FilterSelect, SegmentedControl, ComparisonCard, KpiBand, ResumenColapsable, CollapsibleCard, CalculandoIndices, ALTURA_TABLA, SIN_DATOS, PasosAyuda, PASOS_TABLA } from '@/components/layout/report';
 import { etiquetaMes, resumirMeses } from '@/core/mesesSeleccion';
 import { MonthSetFilter } from '@/modules/analytics/ui/MonthSetFilter';
 import { useQuickFilters } from '@/hooks/useQuickFilters';
@@ -60,6 +63,9 @@ function fechaCantCell(fecha: string, cant: number) {
 
 /** `modo='fac'`: el módulo "Facturación" — la misma página, con el consumo y la facturación de los libros trimestrales de Drive
  * y sus propios filtros/vistas guardados (prefijo `facturacion`). */
+/** Secciones de Facturación apagadas en el rediseño (se conservan en el código por si se reactivan). */
+const SECCIONES_DESHABILITADAS = { porNivel: false, cuadre: false } as const;
+
 export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
   const bootstrapped = useDataStore((s) => s.bootstrapped);
   const a0 = useAnalytics();
@@ -109,7 +115,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
   // con `?f=…grupocli…` explícito sí se respeta.
   const grupoOpciones = useMemo(() => {
     const s = new Set<string>();
-    for (const r of rows) { const g = ce.grupoCli(r); if (g) s.add(g); }
+    for (const r of rows) s.add(ce.grupoCli(r) || '(sin grupo)');
     return [...s].sort();
   }, [rows, ce]);
   const gruposExcluidos = useGruposExcluidos();
@@ -138,6 +144,8 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
   const [periodoMesesRango, setPeriodoMeses] = usePersistedState<{ desde: string; hasta: string }>(`${ns}.periodoMeses`, { desde: '', hasta: '' });
   // Facturación: el periodo es una selección de meses (uno, un rango o periodos saltados); Consumo conserva desde/hasta.
   const [periodoSet, setPeriodoSet] = usePersistedState<string[]>(`${ns}.periodoSet`, []);
+  // El periodo recalcula toda la página: como transición, la interfaz sigue respondiendo mientras tanto.
+  const [calculandoPeriodo, iniciarPeriodo] = useTransition();
   const mesesSel = useMemo(() => (fac && periodoSet.length ? new Set(periodoSet.map(mesKey).filter((k) => k > 0)) : null), [fac, periodoSet]);
   const periodoMeses = useMemo(() => {
     if (!fac) return periodoMesesRango;
@@ -212,7 +220,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
     { key: 'solicitante', label: 'Solicitante', get: (r) => r.solicitante },
     { key: 'destinatario', label: 'Destinatario', get: (r) => r.destinatario },
     { key: 'material', label: 'Material', get: (r) => r.material },
-    { key: 'grupocli', label: 'Grupo cliente', get: (r) => ce.grupoCli(r) },
+    { key: 'grupocli', label: 'Grupo cliente', get: (r) => ce.grupoCli(r) || '(sin grupo)' },
     { key: 'ejecutivo', label: 'Ejecutivo', get: (r) => ce.ejec(r) },
     { key: 'gerenciaVentas', label: 'Gerencia de Ventas', get: (r) => ce.ventas(r).gerenciaVentas || 'Sin dato' },
     { key: 'gerenteVentas', label: 'Gerente de Ventas', get: (r) => ce.ventas(r).gerenteVentas || 'Sin dato' },
@@ -397,7 +405,10 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
     return { filas: r.filas, ignorados: [...r.ignorados, ...extra] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fac, presupuestoDet, quick, resolverPto, gerente, a.enrich, estado, clase, q, pasteCodes, prefiltro, ultKey, filterCols]);
-  const ptoMapa = useMemo(() => ptoPorMes(ptoFiltrado.filas, ventanaPto.lo, ventanaPto.hi, mesesSel ?? null), [ptoFiltrado, ventanaPto, mesesSel]);
+  // Con un filtro que el presupuesto no tiene (cliente, material, búsqueda…) no se muestra: compararía una parte de las ventas contra todo el presupuesto.
+  const ptoNoAplica = ptoFiltrado.ignorados.length > 0;
+  const mostrarPto = fac && presupuestoDet.length > 0 && !ptoNoAplica;
+  const ptoMapa = useMemo(() => ptoPorMes(ptoFiltrado.filas, ventanaPto.lo,ventanaPto.hi, mesesSel ?? null), [ptoFiltrado, ventanaPto, mesesSel]);
   const ventasPtoFiltradas = useMemo(() => (fac ? filtrarVentasPto(ventasPto, quick, resolverPto) : []), [fac, ventasPto, quick, resolverPto]);
   // «Cumplimiento por»: sus VENTAS siguen los mismos filtros que la gráfica y el resumen. `ventasPto` (agregado por región / gerencia) no tiene material, así que solo entiende
   // Ejecutivo y Grupo cliente; cuando hay un filtro que acota filas (material, estado, ABC, búsqueda, sector, grupo, gerente, periodo…) las ventas se recalculan desde las filas de
@@ -538,7 +549,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
   // Facturación promedio mensual por Gerente / Sector / Grupo de artículo / Material, con la dispersión: una fila por material del filtro actual
   // (importe y piezas facturados en la ventana); `FacPorNivel` los agrupa y desglosa.
   const renglonesFac = useMemo<RenglonFac[]>(() => {
-    if (!a.rf) return [];
+    if (!SECCIONES_DESHABILITADAS.porNivel || !a.rf) return []; // sección apagada: no se calcula
     const { lo, hi } = ventana;
     const seen = new Set<string>();
     const acc = new Map<string, { imp: number; cant: number }>();
@@ -714,6 +725,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
     void exportXlsx(`${fac ? 'facturacion' : 'consumo'}_${stamp()}.xlsx`, rowsX, fac ? 'Facturación' : 'Consumo');
   };
 
+  if (zonaAcceso.sinZona) return <ReportPage><PageHeader title={fac ? 'Facturación' : 'Consumo'} /><AvisoSinZona /></ReportPage>;
   return (
     <ReportPage>
       <PageHeader
@@ -721,8 +733,6 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
         subtitle={`${formatNumber(filtered.length)} de ${formatNumber(rows.length)} registros`}
         actions={(
           <>
-            <ColumnVisibilityControl columns={COLS_CONSUMO} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
-            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
             <ExportButton onClick={exportar} />
           </>
         )}
@@ -736,6 +746,19 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
           titulo={`Facturado en el periodo${facturadoPeriodo.meses ? ` · ${facturadoPeriodo.desde} – ${facturadoPeriodo.hasta}` : ''}`}
           principal={{ etiqueta: 'Importe', valor: formatCurrency(facturadoPeriodo.imp) }}
           metricas={[
+            ...(mostrarPto ? (() => {
+              // Solo los meses que abarca lo facturado (sin periodo elegido, la ventana del presupuesto llega a meses futuros).
+              const lo = aggSerie.length ? mesKey(aggSerie[0].mes) : 0;
+              const hi = aggSerie.length ? mesKey(aggSerie[aggSerie.length - 1].mes) : -1;
+              let pto = 0;
+              ptoMapa.forEach((v, k) => { if (k >= lo && k <= hi) pto += v; });
+              const mesEnCurso = hi === mesKey(hoyMes());
+              const cumpl = pto > 0 ? facturadoPeriodo.imp / pto : null;
+              return [
+                { etiqueta: 'Presupuesto', valor: pto > 0 ? formatCurrency(pto) : '—', title: `Presupuesto de los mismos meses con los filtros que el presupuesto puede respetar (ejecutivo, grupo de cliente, gerencia, sector, grupo de artículo).` },
+                { etiqueta: 'Cumplimiento', valor: cumpl == null ? '—' : <span className={cumpl >= 1 ? 'text-success' : cumpl >= 0.9 ? 'text-warning' : 'text-danger'}>{(cumpl * 100).toFixed(1)}%</span>, sub: pto > 0 ? `${facturadoPeriodo.imp >= pto ? '+' : ''}${formatCurrency(facturadoPeriodo.imp - pto)}` : undefined, title: `Importe facturado ÷ presupuesto de ${facturadoPeriodo.desde} a ${facturadoPeriodo.hasta}.${mesEnCurso ? ' Incluye el mes en curso: su venta aún está incompleta frente al presupuesto del mes completo.' : ''}` },
+              ];
+            })() : []),
             { etiqueta: 'Cantidad', valor: formatNumber(facturadoPeriodo.cant), title: 'Suma de cantidades facturadas; mezcla distintas unidades de medida.' },
             { etiqueta: 'Promedio / mes', valor: formatCurrency(facturadoPeriodo.promImpMes), sub: `${formatNumber(facturadoPeriodo.promCantMes)} u.`, title: `Promedio sobre ${facturadoPeriodo.mesesCalendario} meses de calendario del periodo (incluye meses en cero).` },
             { etiqueta: 'Promedio / trimestre', valor: formatCurrency(facturadoPeriodo.promImpQ), sub: `${formatNumber(facturadoPeriodo.promCantQ)} u.`, title: `Promedio sobre ${facturadoPeriodo.mesesCalendario} meses de calendario del periodo (incluye meses en cero).` },
@@ -773,8 +796,16 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
         onClear={clearFilters}
         zoom={<ZoomControl level={zoom.level} setLevel={zoom.setLevel} />}
         chips={pasteCodes.length > 0 ? <PasteCodesChip value={pasteCodes} onChange={setPasteCodes} label="material" /> : undefined}
-        columnFilters={<ColumnFilterBar columns={filterCols} rows={rows} active={quick} onChange={setQuick} />}
-      >
+        columnFilters={<ColumnFilterBar columns={filterCols.filter((c) => c.key !== 'grupocli')} rows={rows} active={quick.filter((f) => f.col !== 'grupocli')} onChange={(v) => setQuick([...quick.filter((f) => f.col === 'grupocli'), ...v])} />}
+        tools={(
+          <>
+            <ColumnVisibilityControl columns={COLS_CONSUMO} hidden={colVis.hidden} toggle={colVis.toggle} reset={colVis.reset} />
+            <SavedViewsControl views={savedViews.views} onApply={applyView} onSave={saveCurrentView} onRemove={savedViews.remove} />
+          </>
+        )}
+        ayuda={<PasosAyuda pasos={[...PASOS_TABLA, ['Acomodar columnas', '«Columnas» muestra u oculta; arrastra el borde de un encabezado para cambiar su ancho; «Vistas» guarda tu acomodo.']]} />}
+        masActivos={[gerente, ultMes, estado, clase].filter(Boolean).length + (pasteCodes.length ? 1 : 0) + (promedioModo !== 'historia' ? 1 : 0)}
+        mas={<>
         <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
         <div className="flex items-center gap-1" role="group" aria-label="Filtrar por mes de la última compra">
           <span className="text-xs text-text-muted">Última:</span>
@@ -803,9 +834,6 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
           title="Clase ABC (de la vista elegida) — importe facturado en los últimos 12 meses"
           options={[{ value: 'A', label: 'A — 80% del importe' }, { value: 'B', label: 'B — hasta 95%' }, { value: 'C', label: 'C — cola' }]}
         />
-        {fac
-          ? <MonthSetFilter meses={periodoSet} onChange={setPeriodoSet} label="Periodo" />
-          : <MonthRangeFilter desde={periodoMeses.desde} hasta={periodoMeses.hasta} onChange={setPeriodoMeses} label="Periodo" />}
         <div className="flex items-center gap-1" role="group" aria-label="Promedio mensual">
           <span className="text-xs text-text-muted">Promedio:</span>
           {PROMEDIO_MODOS.filter((m) => m.key !== 'historia').map((m) => (
@@ -820,11 +848,25 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
           ))}
         </div>
         <PasteCodesFilter value={pasteCodes} onChange={setPasteCodes} label="material" />
+        </>}
+      >
+        <GrupoClienteFilter
+          opciones={grupoOpciones}
+          seleccion={quick.find((f) => f.col === 'grupocli')?.values ?? []}
+          onChange={(v) => setQuick([...quick.filter((f) => f.col !== 'grupocli'), ...(v.length ? [{ col: 'grupocli', values: v }] : [])])}
+        />
+        {fac
+          ? <MonthSetFilter meses={periodoSet} onChange={(m) => iniciarPeriodo(() => setPeriodoSet(m))} label="Periodo" />
+          : <MonthRangeFilter desde={periodoMeses.desde} hasta={periodoMeses.hasta} onChange={setPeriodoMeses} label="Periodo" />}
       </FilterBar>
 
-      <CollapsibleCard title={fac && ventasPto.length > 0 ? 'Facturación mensual vs presupuesto (filtro)' : 'Facturación mensual (filtro)'} storageKey={`${ns}.grafica.abierta`} defaultOpen>
-        <EvolChart serie={aggSerie} presupuesto={fac && presupuestoDet.length ? ptoMapa : undefined} height={fac && ventasPto.length > 0 ? 200 : 160} onMonth={(mes) => open({ type: 'mesClientesFiltro', mes, rows: clientesDeMes(mes), meses: aggSerie.map((p) => p.mes), rowsDe: clientesDeMes })} />
-        {fac && ventasPto.length > 0 && (
+      <div aria-busy={calculandoPeriodo} className={calculandoPeriodo ? 'opacity-60 transition-opacity' : undefined}>
+      <CollapsibleCard title={mostrarPto && ventasPto.length > 0 ? 'Facturación mensual vs presupuesto (filtro)' : 'Facturación mensual (filtro)'} storageKey={`${ns}.grafica.abierta`} defaultOpen>
+        <EvolChart serie={aggSerie} presupuesto={mostrarPto ? ptoMapa : undefined} selectorMetricas metricasIniciales={{ imp: true, cant: false, pto: true }} height={fac && ventasPto.length > 0 ? 200 : 160} onMonth={(mes) => open({ type: 'mesClientesFiltro', mes, rows: clientesDeMes(mes), meses: aggSerie.map((p) => p.mes), rowsDe: clientesDeMes })} />
+        {fac && ventasPto.length > 0 && ptoNoAplica && (
+          <p className="mt-1 text-xs text-text-muted">Presupuesto oculto: se fija por zona, grupo de cliente y grupo de artículo, no por {ptoFiltrado.ignorados.join(', ')}. Quita esos filtros para verlo.</p>
+        )}
+        {fac && ventasPto.length > 0 && !ptoNoAplica && (
           <CumplimientoPresupuesto
             ventasSerie={aggSerie}
             ventas={ventasCumpl}
@@ -845,8 +887,10 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
           />
         )}
       </CollapsibleCard>
+      </div>
 
-      <FacPorNivel renglones={renglonesFac} nMeses={ventana.nMeses} ventana={ventana.etiqueta} storageKey={ns} onNodo={alAbrirNivel} />
+      {/* Deshabilitada (rediseño 2026-11): «Facturación promedio mensual por sector / gerente / grupo / material». */}
+      {SECCIONES_DESHABILITADAS.porNivel && <FacPorNivel renglones={renglonesFac} nMeses={ventana.nMeses} ventana={ventana.etiqueta} storageKey={ns} onNodo={alAbrirNivel} />}
 
       <div className="rounded-xl border border-border">
         <button onClick={() => setGruposOpen(!gruposOpen)} className="flex w-full items-center justify-between p-3 text-sm font-medium">
@@ -880,7 +924,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
         )}
       </div>
 
-      <Card className={`${ALTURA_TABLA} shrink-0 overflow-hidden`}>
+      <Card aria-busy={calculandoPeriodo} className={`${ALTURA_TABLA} shrink-0 overflow-hidden ${calculandoPeriodo ? 'opacity-60' : ''}`}>
         <div ref={scrollRef} className="h-full overflow-auto">
         <Table className={zoom.className} wrapperClassName="overflow-visible" resizableKey={`${ns}.cols`}>
           <TableHeader><TableRow>
@@ -940,7 +984,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
                   <div className="text-[11px] text-text-faint"><Chip onClick={() => addQuick('grupocli', ce.grupoCli(r))}>{ce.grupoCli(r) || '—'}</Chip></div>
                 </TableCell>}
                 {vis('centro') && <TableCell><Chip onClick={() => addQuick('centro', r.centro)}>{r.centro || '—'}</Chip></TableCell>}
-                {vis('material') && <TableCell><Chip onClick={() => open({ type: 'material', material: r.material })}>{r.material}</Chip><div className="text-[11px] text-text-faint max-w-64 truncate">{r.textoMaterial}</div>{ce.precioOferta(r) > 0 && <div className="text-[11px] text-text">Of. {formatCurrency(ce.precioOferta(r))}</div>}</TableCell>}
+                {vis('material') && <TableCell><Chip onClick={() => open({ type: 'material', material: r.material })}>{r.material}</Chip><div className="text-[11px] text-text-faint max-w-64 truncate">{r.textoMaterial}</div><PrecioOfertaTag material={r.material} /></TableCell>}
                 {vis('abc') && (
                   <TableCell>
                     <div className="flex items-center gap-1">
@@ -983,8 +1027,8 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
 
 
 
-      {/* Detalle de apoyo (plegable): cuadre contra Resumen_Fac, dispersión de precios y grupos */}
-      <div className="rounded-xl border border-border">
+      {/* Detalle de apoyo (plegable): cuadre contra Resumen_Fac — deshabilitado (rediseño 2026-11). */}
+      {SECCIONES_DESHABILITADAS.cuadre && <div className="rounded-xl border border-border">
         <button onClick={() => setCuadreOpen(!cuadreOpen)} className="flex w-full items-center justify-between p-3 text-sm font-medium">
           <span>Cuadre contra Resumen_Fac{cuadreOpen && <> · {formatNumber(auditoria.filas)} filas cargadas</>}{auditoria.filasInvalidas ? ` · ${formatNumber(auditoria.filasInvalidas)} con mes inválido` : ''}</span>
           <ChevronDown className={`size-4 transition-transform ${cuadreOpen ? 'rotate-180' : ''}`} />
@@ -1011,7 +1055,7 @@ export function ConsumoPage({ modo = 'rep' }: { modo?: 'rep' | 'fac' } = {}) {
             </table>
           </div>
         )}
-      </div>
+      </div>}
 
       <SolicitarDialog draft={solicitar.dialogDraft} loteOptions={solicitar.dialogLoteOptions} onClose={solicitar.cerrar} />
     </ReportPage>

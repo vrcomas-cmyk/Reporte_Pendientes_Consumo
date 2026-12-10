@@ -1,6 +1,6 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Boxes, ChevronRight, Copy, Crosshair, ExternalLink, RefreshCw, Search, X } from 'lucide-react';
+import { Boxes, ChevronRight, Copy, Crosshair, ExternalLink, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { usePedidosStore, hojasDeLibro } from '@/store/pedidosStore';
@@ -11,6 +11,8 @@ import { filasInvCondicion, CONDICION_CORTA_CADUCIDAD, CONDICION_PNC } from '@/c
 import { matchesQueryNormalized, searchNorm } from '@/modules/analytics/helpers';
 import { DetalleMaterialDialog } from '@/modules/segPedidos/DetalleMaterialDialog';
 import { toast } from '@/store/toastStore';
+import { useParecidosStore } from '@/store/parecidosStore';
+import { RowContextMenu } from '@/modules/analytics/ui/RowContextMenu';
 import { FloatingWindow, Z_WIDGET } from './FloatingWindow';
 
 type Modo = 'disp' | 'cond';
@@ -336,7 +338,7 @@ function Contenido({ modo, onBuscarEn }: { modo: Modo; onBuscarEn: (m: Modo) => 
                 <thead><tr className="text-left text-[11px] text-text-faint"><th className="font-normal">Centro</th><th className="font-normal">Almacén</th><th className="font-normal">Lote</th><th className="font-normal">Caduca</th><th className="text-right font-normal">Libre</th></tr></thead>
                 <tbody>
                   {lotesLargos.slice(0, 60).map((l, j) => (
-                    <tr key={j}><td>{l.centro}</td><td>{l.almacen}</td><td className="font-mono">{l.lote}</td><td>{l.fechaCaducidad ?? '—'}</td><td className="text-right tabular-nums">{fmt(l.libre)}</td></tr>
+                    <tr key={j}><td>{l.centro}</td><td>{l.almacen}</td><td className="font-mono">{l.lote}</td><td>{l.fechaCaducidad ?? 'NA'}</td><td className="text-right tabular-nums">{fmt(l.libre)}</td></tr>
                   ))}
                 </tbody>
                 <tfoot className="border-t-2 border-border font-semibold">
@@ -374,7 +376,7 @@ function Contenido({ modo, onBuscarEn }: { modo: Modo; onBuscarEn: (m: Modo) => 
                   <thead><tr className="text-left text-[11px] text-text-faint"><th className="font-normal">Centro</th><th className="font-normal">Almacén</th><th className="font-normal">Lote</th><th className="font-normal">Caduca</th><th className="text-right font-normal">Libre</th></tr></thead>
                   <tbody>
                     {lotes.slice(0, 60).map((l, j) => (
-                      <tr key={j}><td>{l.centro}</td><td>{l.almacen}</td><td className="font-mono">{l.lote}</td><td>{l.fechaCaducidad ?? '—'}</td><td className="text-right tabular-nums">{fmt(l.libre)}</td></tr>
+                      <tr key={j}><td>{l.centro}</td><td>{l.almacen}</td><td className="font-mono">{l.lote}</td><td>{l.fechaCaducidad ?? 'NA'}</td><td className="text-right tabular-nums">{fmt(l.libre)}</td></tr>
                     ))}
                   </tbody>
                   <tfoot className="border-t-2 border-border font-semibold">
@@ -410,6 +412,7 @@ function Contenido({ modo, onBuscarEn }: { modo: Modo; onBuscarEn: (m: Modo) => 
       <div className="mt-2 flex gap-2">
         <button type="button" onClick={() => copiar(material)} className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 hover:bg-bg-inset"><Copy className="size-3" /> Copiar código</button>
         <button type="button" onClick={() => setDetalle(material)} className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 hover:bg-bg-inset"><ExternalLink className="size-3" /> Ver todo</button>
+        <button type="button" onClick={() => useParecidosStore.getState().abrir({ material, texto: textoDe.get(material) })} className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 hover:bg-bg-inset"><Sparkles className="size-3" /> Parecidos</button>
         <button type="button" onClick={() => onBuscarEn(modo === 'disp' ? 'cond' : 'disp')} className="ml-auto text-text-muted hover:text-text">Ver en {modo === 'disp' ? 'Con condición' : 'Disponible'}</button>
       </div>
     );
@@ -490,6 +493,12 @@ function Contenido({ modo, onBuscarEn }: { modo: Modo; onBuscarEn: (m: Modo) => 
               const clave = `${r.material}|${r.etiqueta ?? ''}`;
               return (
                 <li key={clave} className="border-b border-border">
+                  <RowContextMenu
+                    label={r.material}
+                    onVerDetalle={() => setDetalle(r.material)}
+                    copyItems={[{ label: 'Material', value: r.material }, { label: 'Descripción', value: r.texto || textoDe.get(r.material) || '' }]}
+                    contentClassName="z-[90]"
+                  >
                   <button type="button" onClick={() => { setExpandido(abierto ? null : clave); if (!abierto) setEnfoque({ material: r.material, texto: r.texto || textoDe.get(r.material) || '' }); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-bg-inset">
                     <ChevronRight className={cn('size-3 shrink-0 text-text-faint transition-transform', abierto && 'rotate-90')} />
                     <span className="font-mono text-accent">{r.material}</span>
@@ -498,6 +507,7 @@ function Contenido({ modo, onBuscarEn }: { modo: Modo; onBuscarEn: (m: Modo) => 
                     {r.libre1032 !== undefined && <span title="Libre en almacén 1032" className={cn('w-14 shrink-0 text-right tabular-nums', r.libre1032 > 0 ? 'text-warning' : 'text-text-faint')}>{fmt(r.libre1032)}</span>}
                     <span title={modo === 'disp' ? 'Libre 1030+1031+1060' : undefined} className={cn('w-16 shrink-0 text-right tabular-nums font-medium', r.total > 0 ? 'text-success' : 'text-text-faint')}>{fmt(r.total)}</span>
                   </button>
+                  </RowContextMenu>
                   {abierto && renderExpandido(r.material)}
                 </li>
               );

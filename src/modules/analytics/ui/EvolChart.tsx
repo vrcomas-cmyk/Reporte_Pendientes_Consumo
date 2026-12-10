@@ -199,7 +199,7 @@ function TooltipEvol({ active, payload, conMargen, conCantidad, conPto, colores 
  * tramo punteado llega a donde se espera cerrar el mes (ver
  * `core/proyeccion.ts`); lo facturado a la fecha se marca con un punto hueco.
  * Si los puntos de `serie` traen `margen`, se dibuja también esa línea. */
-export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220, proyectar = true, cantidad = true, filtroPeriodo = true, presupuesto }: {
+export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220, proyectar = true, cantidad = true, filtroPeriodo = true, presupuesto, selectorMetricas = false, metricasIniciales }: {
   serie: Serie;
   /** Presupuesto por mes (clave `mesKey` → monto): se dibuja como línea punteada junto al importe. Debe venir YA filtrado igual que `serie`. */
   presupuesto?: ReadonlyMap<number, number>;
@@ -210,8 +210,15 @@ export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220,
   cantidad?: boolean;
   /** Muestra el filtro de periodo (mm/aaaa a mm/aaaa) sobre la gráfica. */
   filtroPeriodo?: boolean;
+  /** Chips para elegir qué se dibuja: Importe y/o Cantidad (al menos uno). Cada uno conserva su propio eje ($ izquierdo, unidades derecho). */
+  selectorMetricas?: boolean;
+  /** Qué métricas se ven al abrir (con `selectorMetricas`). Por omisión todas. */
+  metricasIniciales?: { imp?: boolean; cant?: boolean; pto?: boolean };
 }) {
   const [periodo, setPeriodo] = useState({ desde: '', hasta: '' });
+  const [verImp, setVerImp] = useState(metricasIniciales?.imp ?? true);
+  const [verCant, setVerCant] = useState(metricasIniciales?.cant ?? true);
+  const [verPto, setVerPto] = useState(metricasIniciales?.pto ?? true);
   const range = useMemo<[number, number] | undefined>(() => {
     if (!filtroPeriodo || (!periodo.desde && !periodo.hasta) || !serie.length) return undefined;
     const lo = periodo.desde ? mesKey(periodo.desde) : mesKey(serie[0].mes);
@@ -219,10 +226,31 @@ export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220,
     return [lo, hi];
   }, [filtroPeriodo, periodo, serie]);
   const { filas: data, proyectado, conMargen, conCantidad: hayCant, conPresupuesto } = useMemo(() => armarFilas(serie, proyectar, new Date(), range, presupuesto), [serie, proyectar, range, presupuesto]);
-  const conPto = !!conPresupuesto;
-  const conCantidad = cantidad && hayCant;
-  const filtro = filtroPeriodo && (
-    <div className="mb-2"><MonthRangeFilter desde={periodo.desde} hasta={periodo.hasta} onChange={setPeriodo} label="Periodo" /></div>
+  const hayPto = !!conPresupuesto;
+  const conCantidadPosible = cantidad && hayCant;
+  const conCantidad = conCantidadPosible && (!selectorMetricas || verCant);
+  const conPto = hayPto && (!selectorMetricas || verPto);
+  // Siempre queda al menos una línea: si se apagara todo, se ve el importe.
+  const conImporte = !selectorMetricas || verImp || (!conCantidad && !conPto);
+  const activas = [conImporte, conCantidad, conPto].filter(Boolean).length;
+  const chip = (activo: boolean, texto: string, alternar: () => void, deshabilitado: boolean) => (
+    <button type="button" aria-pressed={activo} disabled={deshabilitado} onClick={alternar}
+      className={cn('rounded-full border px-2.5 py-0.5 text-xs transition-colors disabled:opacity-50', activo ? 'border-accent bg-accent/10 text-accent' : 'border-border text-text-muted hover:bg-bg-inset')}>
+      {texto}
+    </button>
+  );
+  const selector = selectorMetricas && (conCantidadPosible || hayPto) && (
+    <div className="flex items-center gap-1.5" role="group" aria-label="Líneas de la gráfica">
+      {chip(conImporte, 'Importe ($)', () => setVerImp(!conImporte), conImporte && activas === 1)}
+      {conCantidadPosible && chip(conCantidad, 'Cantidad (u.)', () => setVerCant(!conCantidad), conCantidad && activas === 1)}
+      {hayPto && chip(conPto, 'Presupuesto ($)', () => setVerPto(!conPto), conPto && activas === 1)}
+    </div>
+  );
+  const filtro = (filtroPeriodo || selector) && (
+    <div className="mb-2 flex flex-wrap items-center gap-3">
+      {filtroPeriodo && <MonthRangeFilter desde={periodo.desde} hasta={periodo.hasta} onChange={setPeriodo} label="Periodo" />}
+      {selector}
+    </div>
   );
   if (!data.length) return <div>{filtro}<p className="text-sm text-text-muted">Sin datos para graficar.</p></div>;
   const palette = categorical();
@@ -244,7 +272,7 @@ export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220,
             }}>
             <CartesianGrid strokeDasharray="3 3" className="stroke-border" strokeOpacity={0.4} />
             <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-            <YAxis yAxisId="imp" tick={{ fontSize: 10 }} width={anchoEje([maxImp, maxImp / 2], tickMoneda)} tickFormatter={(v) => tickMoneda(Number(v))} />
+            <YAxis yAxisId="imp" hide={!conImporte && !conPto && !conMargen} tick={{ fontSize: 10 }} width={anchoEje([maxImp, maxImp / 2], tickMoneda)} tickFormatter={(v) => tickMoneda(Number(v))} />
             {conCantidad && (
               <YAxis yAxisId="cant" orientation="right" tick={{ fontSize: 10, fill: colores[1] }} stroke={colores[1]} width={anchoEje([maxCant, maxCant / 2], tickCantidad)} tickFormatter={(v) => tickCantidad(Number(v))} />
             )}
@@ -257,11 +285,11 @@ export const EvolChart = memo(function EvolChart({ serie, onMonth, height = 220,
             />
             {(conMargen || conCantidad || conPto) && <Legend wrapperStyle={{ fontSize: 11 }} />}
             {conPto && <Line yAxisId="imp" type="monotone" dataKey="pto" name="Presupuesto" stroke={colores[3]} strokeWidth={2} strokeDasharray="6 3" dot={{ r: 3 }} connectNulls isAnimationActive={false} />}
-            <Line yAxisId="imp" type="monotone" dataKey="imp" name="Importe" stroke={colores[0]} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
-            {proyectado && (
+            {conImporte && <Line yAxisId="imp" type="monotone" dataKey="imp" name="Importe" stroke={colores[0]} strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />}
+            {conImporte && proyectado && (
               <Line yAxisId="imp" type="monotone" dataKey="imp_proy" name="Importe proyectado" stroke={colores[0]} strokeWidth={2} strokeOpacity={OPACIDAD_PROYECCION} strokeDasharray="5 4" dot={false} activeDot={{ r: 5 }} connectNulls legendType="none" isAnimationActive={false} />
             )}
-            {proyectado && (
+            {conImporte && proyectado && (
               <Line yAxisId="imp" type="monotone" dataKey="imp_acum" name="Importe a la fecha" stroke="none" dot={hueco(colores[0])} activeDot={false} legendType="none" isAnimationActive={false} />
             )}
             {conCantidad && (

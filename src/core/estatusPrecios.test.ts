@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { estatusDeFila, prepararEnvio, resumenAvisos, type FilaEstatusEntrada, type PropuestaEstatus } from './estatusPrecios';
 
-const fila = (over: Partial<FilaEstatusEntrada> = {}): FilaEstatusEntrada => ({
+const filaCc = (over: Partial<FilaEstatusEntrada> = {}): FilaEstatusEntrada => ({
   material: '100950', combinacion: 'CC', costo: 50, precioCalculado: 65, lotes: ['1018|1032|A1'], ...over,
 });
+const fila = filaCc;
 let n = 0;
 const prop = (over: Partial<PropuestaEstatus> = {}): PropuestaEstatus => {
   n += 1;
@@ -38,9 +39,9 @@ describe('estatusDeFila', () => {
     expect(estatusDeFila(fila(), [prop({ estado: 'rechazado' })])).toMatchObject({ estatus: 'rechazado', autorizado: null });
   });
 
-  it('el costo subió y el autorizado quedó ≤ costo: hay que reenviar (deja de propagarse)', () => {
+  it('el costo subió y el autorizado quedó ≤ costo: hay que reenviar, pero el precio sigue siendo el mismo que ven todos', () => {
     const e = estatusDeFila(fila({ costo: 70 }), [prop({ estado: 'autorizado', precioPropuesto: 65, autorizadoEn: '2026-10-10T10:00:00Z' })]);
-    expect(e).toMatchObject({ estatus: 'reenviar', autorizado: null });
+    expect(e).toMatchObject({ estatus: 'reenviar', autorizado: 65 });
     expect(e.avisos).toContain('invalido');
   });
 
@@ -60,8 +61,14 @@ describe('estatusDeFila', () => {
     expect(e.autorizado).toBe(68);
   });
 
+  it('corta caducidad autorizada: el precio se mantiene aunque cambien el cálculo o los lotes', () => {
+    const e = estatusDeFila(fila({ precioCalculado: 58, lotes: ['x|y|z'] }), [prop({ estado: 'autorizado', autorizadoEn: '2026-10-10T10:00:00Z' })]);
+    expect(e).toMatchObject({ estatus: 'autorizado', autorizado: 65, avisos: [] });
+  });
+
   describe('lotes nuevos', () => {
-    const autorizada = prop({ estado: 'autorizado', precioPropuesto: 65, autorizadoEn: '2026-10-10T10:00:00Z', lotesEnviados: ['1018|1032|A1'] });
+    const fila = (over: Partial<FilaEstatusEntrada> = {}) => filaCc({ combinacion: 'PNC', ...over });
+    const autorizada = prop({ condicion: 'PNC', estado: 'autorizado', precioPropuesto: 65, autorizadoEn: '2026-10-10T10:00:00Z', lotesEnviados: ['1018|1032|A1'] });
     it('un lote que no estaba cuando se mandó avisa', () => {
       const e = estatusDeFila(fila({ lotes: ['1018|1032|A1', '1018|1032|B2'] }), [autorizada]);
       expect(e.avisos).toContain('lote-nuevo');
@@ -72,23 +79,24 @@ describe('estatusDeFila', () => {
       expect(estatusDeFila(fila(), [autorizada]).avisos).toEqual([]);
     });
     it('una propuesta anterior sin lotes guardados no puede avisar', () => {
-      const vieja = prop({ estado: 'autorizado', precioPropuesto: 65, autorizadoEn: '2026-10-10T10:00:00Z', lotesEnviados: null });
+      const vieja = prop({ condicion: 'PNC', estado: 'autorizado', precioPropuesto: 65, autorizadoEn: '2026-10-10T10:00:00Z', lotesEnviados: null });
       expect(estatusDeFila(fila({ lotes: ['x|y|z'] }), [vieja]).avisos).toEqual([]);
     });
   });
 
   describe('cálculo distinto', () => {
+    const fila = (over: Partial<FilaEstatusEntrada> = {}) => filaCc({ combinacion: 'PNC', ...over });
     it('el precio calculado hoy no es el que se calculó al mandar: avisa', () => {
-      const e = estatusDeFila(fila({ precioCalculado: 58 }), [prop({ estado: 'autorizado', autorizadoEn: '2026-10-10T10:00:00Z' })]);
+      const e = estatusDeFila(fila({ precioCalculado: 58 }), [prop({ condicion: 'PNC', estado: 'autorizado', autorizadoEn: '2026-10-10T10:00:00Z' })]);
       expect(e.avisos).toContain('calculo-distinto');
     });
     it('si el director MODIFICÓ el precio a propósito no avisa (se compara contra lo calculado, no contra lo autorizado)', () => {
-      const e = estatusDeFila(fila({ precioCalculado: 65 }), [prop({ estado: 'autorizado', precioCalculado: 65, precioPropuesto: 90, autorizadoEn: '2026-10-10T10:00:00Z' })]);
+      const e = estatusDeFila(fila({ precioCalculado: 65 }), [prop({ condicion: 'PNC', estado: 'autorizado', precioCalculado: 65, precioPropuesto: 90, autorizadoEn: '2026-10-10T10:00:00Z' })]);
       expect(e.avisos).toEqual([]);
       expect(e.autorizado).toBe(90);
     });
     it('un rechazo no es referencia', () => {
-      expect(estatusDeFila(fila({ precioCalculado: 40 }), [prop({ estado: 'rechazado' })]).avisos).toEqual([]);
+      expect(estatusDeFila(fila({ precioCalculado: 40 }), [prop({ condicion: 'PNC', estado: 'rechazado' })]).avisos).toEqual([]);
     });
   });
 });

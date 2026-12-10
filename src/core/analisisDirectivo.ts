@@ -14,7 +14,7 @@ import { mesKey, hoyMes } from './resumenFac';
 import type { EnrichIndex } from './enrich';
 import { buildAnalisisPredicates, matSeriesFiltradas, hayFiltroAnalisis, type AnalisisFilters, type ClienteAna } from './comercial';
 import type { BOItem } from './buildBO';
-import { buildPeriodo, type PeriodoAnalisis } from './incremento';
+import { buildPeriodo, type PeriodoAnalisis } from './periodos';
 import { proyectarMesCorriente } from './proyeccion';
 import { norm } from '@/lib/text';
 
@@ -101,6 +101,8 @@ export interface ClienteTop extends ClienteMovimiento {
 
 export interface EjecutivoComparado {
   ejecutivo: string;
+  /** Gpo. vendedor (código) del ejecutivo, para abrir su detalle de venta vs presupuesto. '' si no se conoce. */
+  gpoVdor: string;
   a: number;
   b: number;
   activosB: number;
@@ -322,8 +324,9 @@ export function analisisDirectivo(
     grpA.set(grupo, mergeTotales(grpA.get(grupo) || ZERO, totA));
     grpB.set(grupo, mergeTotales(grpB.get(grupo) || ZERO, totB));
 
-    const ejecutivo = enrich.ejecutivoNombre(rf.solicGpoV.get(code) || '') || '(sin ejecutivo)';
-    const eo = ejec.get(ejecutivo) ?? { ejecutivo, a: 0, b: 0, activosB: 0, altas: 0, recuperados: 0, bajas: 0 };
+    const gpoVdor = rf.solicGpoV.get(code) || '';
+    const ejecutivo = enrich.ejecutivoNombre(gpoVdor) || '(sin ejecutivo)';
+    const eo = ejec.get(ejecutivo) ?? { ejecutivo, gpoVdor: ejecutivo === '(sin ejecutivo)' ? '' : gpoVdor, a: 0, b: 0, activosB: 0, altas: 0, recuperados: 0, bajas: 0 };
     eo.a += totA.imp; eo.b += totB.imp;
     if (activoEnB) eo.activosB++;
     ejec.set(ejecutivo, eo);

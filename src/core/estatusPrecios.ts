@@ -5,6 +5,7 @@
 // La clave de un renglón es material + combinación de condiciones (la misma de las propuestas `concepto = oferta`).
 // ---------------------------------------------------------------------------
 import { precioValido } from './politicaPrecios';
+import { diaIso, estadoVigencia } from './vigenciaPrecio';
 
 /** Lo que este módulo necesita de una propuesta (la `Propuesta` del servicio la cumple). */
 export interface PropuestaEstatus {
@@ -20,6 +21,8 @@ export interface PropuestaEstatus {
   precioPropuesto: number;
   solicitadoEn: string;
   autorizadoEn: string | null;
+  vigenteDesde?: string | null;
+  vigenteHasta?: string | null;
   /** Lotes (centro|almacén|lote) que tenía el renglón al mandarla; null = no se guardaron (propuestas anteriores). */
   lotesEnviados: readonly string[] | null;
 }
@@ -41,7 +44,7 @@ export interface FilaEstatusEntrada {
 
 export interface EstatusFila {
   estatus: Estatus;
-  /** Precio AUTORIZADO vigente y válido (> costo hoy); null = «-». */
+  /** Precio AUTORIZADO vigente (el mismo de los demás reportes); null = «-». Si quedó bajo el costo, se avisa con `invalido`. */
   autorizado: number | null;
   avisos: Aviso[];
   /** Lotes que hoy están en el renglón y no estaban cuando se mandó. */
@@ -54,13 +57,27 @@ const TOLERANCIA = 0.005;
 const normMat = (m: string) => m.trim().replace(/\.0+$/, '');
 const fecha = (p: PropuestaEstatus) => p.autorizadoEn ?? p.solicitadoEn;
 
-/** Propuestas de oferta de un renglón, de la más reciente a la más antigua (los borradores no cuentan). */
-function delRenglon(propuestas: readonly PropuestaEstatus[], material: string, combinacion: string): PropuestaEstatus[] {
-  const m = normMat(material);
-  return propuestas
-    .filter((p) => p.concepto === 'oferta' && p.estado !== 'borrador' && p.condicion === combinacion && normMat(p.material) === m)
-    .sort((a, b) => (fecha(b) < fecha(a) ? -1 : fecha(b) > fecha(a) ? 1 : 0));
+// Índice por (material, combinación), armado una vez por lista: antes se recorrían TODAS las propuestas por cada renglón.
+const indices = new WeakMap<readonly PropuestaEstatus[], Map<string, PropuestaEstatus[]>>();
+
+function indiceDe(propuestas: readonly PropuestaEstatus[]): Map<string, PropuestaEstatus[]> {
+  let idx = indices.get(propuestas);
+  if (idx) return idx;
+  idx = new Map();
+  for (const p of propuestas) {
+    if (p.concepto !== 'oferta' || p.estado === 'borrador') continue;
+    const k = `${normMat(p.material)}|${p.condicion}`;
+    const l = idx.get(k);
+    if (l) l.push(p); else idx.set(k, [p]);
+  }
+  for (const l of idx.values()) l.sort((a, b) => (fecha(b) < fecha(a) ? -1 : fecha(b) > fecha(a) ? 1 : 0));
+  indices.set(propuestas, idx);
+  return idx;
 }
+
+/** Propuestas de oferta de un renglón, de la más reciente a la más antigua (los borradores no cuentan). */
+const delRenglon = (propuestas: readonly PropuestaEstatus[], material: string, combinacion: string): readonly PropuestaEstatus[] =>
+  indiceDe(propuestas).get(`${normMat(material)}|${combinacion}`) ?? [];
 
 /** Estatus de un renglón frente a todas las propuestas, con sus avisos. */
 export function estatusDeFila(f: FilaEstatusEntrada, propuestas: readonly PropuestaEstatus[]): EstatusFila {
@@ -68,10 +85,11 @@ export function estatusDeFila(f: FilaEstatusEntrada, propuestas: readonly Propue
   const ultima = hist[0] ?? null;
   if (!ultima) return { estatus: 'sin-enviar', autorizado: null, avisos: ['nuevo'], lotesNuevos: [], propuesta: null };
 
-  // Último precio autorizado y que sigue siendo válido (> costo vigente): es el que se propaga a los demás reportes.
-  const vigente = hist.find((p) => p.estado === 'autorizado') ?? null;
-  const vigenteValido = vigente && (f.costo > 0 ? precioValido(vigente.precioPropuesto, f.costo) : true) ? vigente : null;
-  const autorizado = vigenteValido ? vigenteValido.precioPropuesto : null;
+  // Precio que rige hoy (misma regla de vigencia que los demás reportes).
+  const hoy = diaIso(new Date());
+  const vigente = hist.find((p) => p.estado === 'autorizado' && estadoVigencia(p, hoy) === 'vigente') ?? null;
+  const vigenteValido = vigente && (f.costo > 0 ? precioValido(vigente.precioPropuesto, f.costo) : true);
+  const autorizado = vigente ? vigente.precioPropuesto : null;
 
   let estatus: Estatus;
   if (ultima.estado === 'enviado') estatus = 'pendiente';
@@ -83,7 +101,9 @@ export function estatusDeFila(f: FilaEstatusEntrada, propuestas: readonly Propue
   if (estatus === 'reenviar') avisos.push('invalido');
   // Referencia de lo que se mandó/autorizó por última vez (un rechazo no cuenta como referencia).
   const ref = hist.find((p) => p.estado === 'enviado' || p.estado === 'autorizado');
-  if (ref) {
+  // Corta caducidad ya autorizada: el precio se MANTIENE aunque avance la caducidad o entren lotes (no se pide reenviarlo por eso).
+  const ccEstable = estatus === 'autorizado' && f.combinacion.split(' + ').includes('CC');
+  if (ref && !ccEstable) {
     if (f.precioCalculado != null && Math.abs(f.precioCalculado - ref.precioCalculado) >= TOLERANCIA) avisos.push('calculo-distinto');
     if (ref.lotesEnviados) {
       const conocidos = new Set(ref.lotesEnviados);
