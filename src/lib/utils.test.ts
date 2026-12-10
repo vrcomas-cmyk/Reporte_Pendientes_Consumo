@@ -17,9 +17,9 @@ describe('formatFechaCaducidad', () => {
   });
 
   it('returns em dash for empty/nullish input', () => {
-    expect(formatFechaCaducidad(null)).toBe('—');
-    expect(formatFechaCaducidad(undefined)).toBe('—');
-    expect(formatFechaCaducidad('')).toBe('—');
+    expect(formatFechaCaducidad(null)).toBe('NA');
+    expect(formatFechaCaducidad(undefined)).toBe('NA');
+    expect(formatFechaCaducidad('')).toBe('NA');
   });
 
   it('falls back to the raw string when it truly cannot be parsed as a date', () => {

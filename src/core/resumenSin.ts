@@ -1,3 +1,4 @@
+import { claveCodigo } from '@/lib/text';
 // ---------------------------------------------------------------------------
 // resumenSin.ts · Pivot Material (rows) x Centro (cols) for "Resumen Sin
 // Sugerencias". Pure port of buildRSS()/esLento() from legacy js/resumenSin.js.
@@ -229,7 +230,7 @@ export function buildRSS(rows: ResumenSinSugerenciaRow[]): RSSIndex {
   for (const row of rows) {
     const r = row.raw;
     if (!r) continue;
-    const m = norm(r[RSS.material]);
+    const m = claveCodigo(r[RSS.material]);
     if (!m) continue;
     const c = norm(r[RSS.centro]);
     const a = norm(r[RSS.alm]);

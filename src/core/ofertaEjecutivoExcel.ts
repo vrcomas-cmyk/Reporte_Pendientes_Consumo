@@ -2,7 +2,7 @@
 // ofertaEjecutivoExcel.ts · Contenido (sin escribir el archivo) del Excel de oferta de UN ejecutivo: encabezado con su nombre y zona, los centros
 // considerados y una línea por pedido × lote ofertable. Sin costos (el archivo sale de la empresa hacia el ejecutivo). Puro.
 // ---------------------------------------------------------------------------
-import type { GrupoEjecutivo, LineaOferta } from './ofertasEjecutivo';
+import { textoOrigenes, type GrupoEjecutivo, type LineaOferta } from './ofertasEjecutivo';
 
 export const COLUMNAS_OFERTA = [
   'Pedido', 'OC', 'Fecha pedido', 'Destinatario', 'Razón social', 'Solicitante', 'Centro pedido', 'Almacén pedido',
@@ -27,7 +27,7 @@ export function filasDeLinea(l: LineaOferta, alerta: AlertaDeLinea = () => ''): 
   return [
     l.pedido, l.oc, l.fechaPedido, l.destinatario, l.razonSocial, l.solicitante, l.centroPedido, l.almacenPedido,
     l.materialSolicitado, l.descripcionSolicitada, l.pendiente, l.materialOfertado, l.descripcionOfertada, l.relacion, l.condicion,
-    l.centroOrigen, l.almacenOrigen, l.lote, l.caducidad, l.disponible, l.precio > 0 ? l.precio : '', l.almacenDestino, alerta(l),
+    (l.origenes?.length ?? 0) > 1 ? textoOrigenes(l.origenes!) : l.centroOrigen, (l.origenes?.length ?? 0) > 1 ? '' : l.almacenOrigen, l.lote, l.caducidad, l.disponible, l.precio > 0 ? l.precio : '', l.almacenDestino, alerta(l),
   ];
 }
 

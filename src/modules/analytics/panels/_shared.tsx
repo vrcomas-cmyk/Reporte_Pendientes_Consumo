@@ -1,3 +1,4 @@
+import { esFilaPrecioNormal } from '../filasOfertables';
 import { Input } from '@/components/ui/input';
 import { useMemo, useState } from 'react';
 import { KpiBand } from '@/components/layout/report';
@@ -563,7 +564,7 @@ export function FuentesTable({ fuentes, push, selection, precioDe, centroPedido 
                   <TableCell><Chip title="Ver inventario de este material sin salir del detalle" onClick={() => { setVistaOriginal(f2.materialBase || f2.materialSolicitado); setVistaCentro(f2.centroPedido || centroPedido || ''); setVistaRapida(f2.materialSugerido); }}>{f2.materialSugerido}</Chip><div className="text-[11px] text-text-faint">{f2.descripcionSugerida}</div></TableCell>
                   <TableCell>{f2.centroSugerido}{f2.almacenSugerido ? ` / ${f2.almacenSugerido}` : ''}</TableCell>
                   <TableCell className="text-right">{formatNumber(f2.disponible)}</TableCell>
-                  {precioDe && <TableCell className="text-right font-mono">{precioDe(f2) ? formatCurrency(precioDe(f2)) : <span className="text-text-faint" title="Sin precio autorizado para esta condición">-</span>}</TableCell>}
+                  {precioDe && <TableCell className="text-right font-mono">{precioDe(f2) ? formatCurrency(precioDe(f2)) : esFilaPrecioNormal(f2) ? <span className="font-sans text-xs text-text-muted" title="Se oferta a precio de lista o del pedido">Precio normal</span> : <span className="text-text-faint" title="Sin precio autorizado para esta condición">-</span>}</TableCell>}
                   <TableCell>{f2.lote ? <Chip title="Ver el detalle del lote" onClick={() => push({ type: 'lote', material: f2.materialSugerido, lote: f2.lote })}>{f2.lote}</Chip> : '—'}</TableCell>
                   <TableCell>{formatFechaCaducidad(f2.fechaCaducidad)}{vg && <div className="text-[11px]"><StatePill label={vg.txt} cls={vg.cls} /></div>}</TableCell>
                 </TableRow>

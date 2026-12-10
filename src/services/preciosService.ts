@@ -1,5 +1,7 @@
+import { diaIso, estadoVigencia, type EstadoVigencia } from '@/core/vigenciaPrecio';
 import { supabase } from '@/lib/supabaseClient';
 import { logWarn } from '@/lib/logError';
+import { invalidarCache, leerConCache } from '@/lib/cacheSWR';
 import { prepararEnvio } from '@/core/estatusPrecios';
 import { POLITICA_DEFECTO, SECTOR_GLOBAL, precioValido, type AmbitoMargen, type Politica, type ReglaMarkdown, type TramoCc } from '@/core/politicaPrecios';
 
@@ -65,39 +67,49 @@ const deDb = (r: PropuestaDb): Propuesta => ({
   vigenteDesde: r.vigente_desde ?? null, vigenteHasta: r.vigente_hasta ?? null,
 });
 
-/** Política guardada (global + por sector + matriz + condiciones + márgenes mínimos). Sin tablas / sin filas → `POLITICA_DEFECTO`; nunca lanza. */
-export async function cargarPolitica(): Promise<Politica> {
+/** Vigencia de la copia local de la política (casi nunca cambia): evita 4 consultas en cada F5 y otras 4 al entrar a Precios. */
+const TTL_POLITICA_MS = 15 * 60_000;
+
+/** Política guardada (global + por sector + matriz + condiciones + márgenes mínimos). Se lee de la copia local mientras esté vigente (`forzar` la salta; guardar la descarta).
+ *  Sin tablas / sin filas → `POLITICA_DEFECTO`; nunca lanza. */
+export async function cargarPolitica(opts: { forzar?: boolean } = {}): Promise<Politica> {
   try {
-    const [pol, md, cond, mm] = await Promise.all([
-      supabase.from('degasa_precio_politica').select('sector, margen_min, margen_objetivo'),
-      supabase.from('degasa_precio_markdown').select('sector, combinacion, tramo_cc, pct_cede, margen_min'),
-      supabase.from('degasa_precio_condicion').select('status, incluida, pct_cede, margen_min'),
-      supabase.from('degasa_precio_margen_min').select('ambito, clave, condicion, margen_min'),
-    ]);
-    if (pol.error || md.error) throw pol.error ?? md.error;
-    const out: Politica = { global: POLITICA_DEFECTO.global, porSector: {}, markdown: POLITICA_DEFECTO.markdown, condiciones: {}, margenesMin: [] };
-    // Sin las migraciones 0018 / 0019 esas tablas no existen: quedan vacías (ningún Status incluido, sin márgenes por ámbito) sin romper el resto.
-    for (const r of cond.data ?? []) out.condiciones[r.status] = { incluida: !!r.incluida, pctCede: Number(r.pct_cede), margenMin: Number(r.margen_min) };
-    for (const r of mm.data ?? []) out.margenesMin.push({ ambito: r.ambito as AmbitoMargen, clave: r.clave, condicion: r.condicion ?? '', margenMin: Number(r.margen_min) });
-    for (const r of pol.data ?? []) {
-      const p = { margenMin: Number(r.margen_min), margenObjetivo: Number(r.margen_objetivo) };
-      if (r.sector === SECTOR_GLOBAL) out.global = p;
-      else out.porSector[r.sector] = p;
-    }
-    if (md.data?.length) {
-      out.markdown = md.data.map((r): ReglaMarkdown => ({
-        sector: r.sector, combinacion: r.combinacion, tramoCc: (r.tramo_cc ?? '') as TramoCc,
-        pctCede: Number(r.pct_cede), margenMin: Number(r.margen_min),
-      }));
-    }
-    return out;
+    return await leerConCache('precios.politica', leerPoliticaDelServidor, { ttlMs: TTL_POLITICA_MS, forzar: opts.forzar });
   } catch {
     return POLITICA_DEFECTO;
   }
 }
 
+/** Una lectura de la política desde Supabase; LANZA ante un error (el que decide qué hacer es `cargarPolitica`). */
+async function leerPoliticaDelServidor(): Promise<Politica> {
+  const [pol, md, cond, mm] = await Promise.all([
+    supabase.from('degasa_precio_politica').select('sector, margen_min, margen_objetivo'),
+    supabase.from('degasa_precio_markdown').select('sector, combinacion, tramo_cc, pct_cede, margen_min'),
+    supabase.from('degasa_precio_condicion').select('status, incluida, pct_cede, margen_min'),
+    supabase.from('degasa_precio_margen_min').select('ambito, clave, condicion, margen_min'),
+  ]);
+  if (pol.error || md.error) throw pol.error ?? md.error;
+  const out: Politica = { global: POLITICA_DEFECTO.global, porSector: {}, markdown: POLITICA_DEFECTO.markdown, condiciones: {}, margenesMin: [] };
+  // Sin las migraciones 0018 / 0019 esas tablas no existen: quedan vacías (ningún Status incluido, sin márgenes por ámbito) sin romper el resto.
+  for (const r of cond.data ?? []) out.condiciones[r.status] = { incluida: !!r.incluida, pctCede: Number(r.pct_cede), margenMin: Number(r.margen_min) };
+  for (const r of mm.data ?? []) out.margenesMin.push({ ambito: r.ambito as AmbitoMargen, clave: r.clave, condicion: r.condicion ?? '', margenMin: Number(r.margen_min) });
+  for (const r of pol.data ?? []) {
+    const p = { margenMin: Number(r.margen_min), margenObjetivo: Number(r.margen_objetivo) };
+    if (r.sector === SECTOR_GLOBAL) out.global = p;
+    else out.porSector[r.sector] = p;
+  }
+  if (md.data?.length) {
+    out.markdown = md.data.map((r): ReglaMarkdown => ({
+      sector: r.sector, combinacion: r.combinacion, tramoCc: (r.tramo_cc ?? '') as TramoCc,
+      pctCede: Number(r.pct_cede), margenMin: Number(r.margen_min),
+    }));
+  }
+  return out;
+}
+
 /** Guarda la política (solo admin por RLS). Valida: márgenes mínimos > 0 y % que se cede < 100 %. */
 export async function guardarPolitica(pol: Politica, email: string): Promise<void> {
+  await invalidarCache('precios.politica'); // la copia local ya no vale (también si el guardado falla a medias)
   for (const r of pol.markdown) {
     if (!(r.margenMin > 0 && r.margenMin < 1)) throw new Error(`La regla ${r.combinacion} necesita un margen mínimo mayor a 0%.`);
     if (!(r.pctCede >= 0 && r.pctCede < 1)) throw new Error(`El % del margen que cede ${r.combinacion} debe ser menor a 100%.`);
@@ -153,20 +165,34 @@ export const esColumnaFaltante = (e: { message?: string; code?: string } | null 
 
 const AYUDA_MIGRACION = "Ejecuta la migración en el SQL editor de Supabase y, si ya la corriste, recarga el esquema con: notify pgrst, 'reload schema';";
 
-/** Todas las propuestas (más recientes primero). Sin tablas → []. */
-export async function listarPropuestas(): Promise<Propuesta[]> {
-  try {
-    // El costo solo lo devuelve la función a quien tiene permiso de verlo (migración 0028); sin la migración se cae a la lectura directa de antes.
-    const rpc = await supabase.rpc('degasa_precio_propuestas').limit(5000);
-    if (!rpc.error) return ((rpc.data ?? []) as PropuestaDb[]).map(deDb);
-    void logWarn('precios-propuestas-rpc', `degasa_precio_propuestas falló (${rpc.error.message}); se leen las propuestas sin la columna de costo.`);
-    // Respaldo SIN costo_al_enviar: con la migración 0028 esa columna ya no se puede leer directo (un `select *` responde 403).
-    const { data, error } = await supabase.from('degasa_precio_propuesta').select(COLUMNAS_SIN_COSTO).order('solicitado_en', { ascending: false }).limit(5000);
-    if (error) throw error;
-    return ((data ?? []) as PropuestaDb[]).map(deDb);
-  } catch {
-    return [];
+const PAGINA = 1000;
+type Respuesta = PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
+
+/** Lee TODAS las filas por páginas (Supabase corta cada respuesta, normalmente en 1000). */
+async function porPaginas(pagina: (desde: number, hasta: number) => Respuesta): Promise<{ filas: PropuestaDb[]; error: { message: string; code?: string } | null }> {
+  const filas: PropuestaDb[] = [];
+  for (let desde = 0; ; ) {
+    const { data, error } = await pagina(desde, desde + PAGINA - 1);
+    if (error) return { filas, error };
+    const lote = (data ?? []) as PropuestaDb[];
+    filas.push(...lote);
+    if (!lote.length) return { filas, error: null };
+    desde += lote.length;
+    if (lote.length < PAGINA) return { filas, error: null };
   }
+}
+
+/** Todas las propuestas (más recientes primero). Sin tablas → []. Cualquier otra falla LANZA: así se conservan los precios ya cargados. */
+export async function listarPropuestas(): Promise<Propuesta[]> {
+  // El costo solo lo devuelve la función a quien tiene permiso de verlo (migración 0028); sin la migración se cae a la lectura directa de antes.
+  const rpc = await porPaginas((d, h) => supabase.rpc('degasa_precio_propuestas').range(d, h));
+  if (!rpc.error) return rpc.filas.map(deDb);
+  void logWarn('precios-propuestas-rpc', `degasa_precio_propuestas falló (${rpc.error.message}); se leen las propuestas sin la columna de costo.`);
+  // Respaldo SIN costo_al_enviar: con la migración 0028 esa columna ya no se puede leer directo (un `select *` responde 403).
+  const directo = await porPaginas((d, h) => supabase.from('degasa_precio_propuesta').select(COLUMNAS_SIN_COSTO).order('solicitado_en', { ascending: false }).range(d, h));
+  if (!directo.error) return directo.filas.map(deDb);
+  if (directo.error.code === '42P01' || directo.error.code === 'PGRST205') return [];
+  throw new Error(directo.error.message);
 }
 
 export interface ResultadoEnvio { enviadas: number; omitidas: { sinCondicion: number; repetidas: number; yaPendientes: number } }
@@ -276,17 +302,7 @@ export async function aplicarAutorizacion(decisiones: readonly DecisionArchivo[]
   return { aplicadas, fallidas };
 }
 
-/** aaaa-mm-dd de una fecha en hora local. */
-export const diaIso = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-export type EstadoVigencia = 'vigente' | 'programado' | 'vencido';
-
-/** ¿Está dentro de su ventana de fechas? (`vigenteHasta` incluye ese día). */
-export function estadoVigencia(p: Pick<Propuesta, 'vigenteDesde' | 'vigenteHasta'>, hoy: string = diaIso(new Date())): EstadoVigencia {
-  if (p.vigenteDesde && p.vigenteDesde > hoy) return 'programado';
-  if (p.vigenteHasta && p.vigenteHasta < hoy) return 'vencido';
-  return 'vigente';
-}
+export { diaIso, estadoVigencia, type EstadoVigencia };
 
 /** Fija (o quita, con null) la vigencia de propuestas ya autorizadas (solo admin por RLS). */
 export async function fijarVigencia(ids: readonly string[], desde: string | null, hasta: string | null): Promise<void> {
@@ -297,10 +313,11 @@ export async function fijarVigencia(ids: readonly string[], desde: string | null
 }
 
 /**
- * Última propuesta autorizada por (material, concepto, condición) DENTRO DE SU VIGENCIA; descarta las que ya no superan el costo vigente.
+ * Última propuesta autorizada por (material, concepto, condición) DENTRO DE SU VIGENCIA.
  * Una oferta temporal vencida (o aún no iniciada) no cuenta: rige la autorizada anterior, que sigue guardada como histórico.
+ * No depende del costo: quien no puede ver costos debe ver el mismo precio que todos (bajo el costo se AVISA, no se oculta).
  */
-export function vigentes(propuestas: Propuesta[], costoDe: (material: string) => number, hoy: string = diaIso(new Date())): Propuesta[] {
+export function vigentes(propuestas: Propuesta[], hoy: string = diaIso(new Date())): Propuesta[] {
   const por = new Map<string, Propuesta>();
   for (const p of propuestas) {
     if (p.estado !== 'autorizado' || estadoVigencia(p, hoy) !== 'vigente') continue;
@@ -308,7 +325,7 @@ export function vigentes(propuestas: Propuesta[], costoDe: (material: string) =>
     const cur = por.get(k);
     if (!cur || (p.autorizadoEn ?? '') > (cur.autorizadoEn ?? '')) por.set(k, p);
   }
-  return [...por.values()].filter((p) => precioValido(p.precioPropuesto, costoDe(p.material)));
+  return [...por.values()];
 }
 
 /** Histórico de precios autorizados de cada material + condición (más reciente primero), para compararlos. */

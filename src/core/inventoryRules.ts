@@ -1,3 +1,4 @@
+import { diasDeMeses, esAlmacenCc, quedanMenosDe, reglaCc } from './reglaCortaCaducidad';
 /**
  * RN-INV-001 — Corta caducidad (regla canónica de negocio).
  *
@@ -7,12 +8,7 @@
  * independientemente de su fecha de caducidad. Se conserva el motivo:
  * VIGENCIA / ALMACEN_1032 / AMBOS.
  *
- * Esta regla NO es configurable por usuario (a diferencia del antiguo
- * `shortExpiryDays` de Settings, que usaba 90 días y no evaluaba el
- * almacén): es un umbral de negocio fijo. Si en el futuro se necesita una
- * alerta comercial más agresiva y separada, debe modelarse como una métrica
- * con nombre distinto (p.ej. "alertaVencimientoProximo"), nunca reutilizando
- * la etiqueta "corta caducidad" — ver business-rules/10-divergencias.md D1.
+ * Los meses y almacenes se configuran en Administración (ver `reglaCortaCaducidad.ts`); aquí quedan los valores por omisión.
  */
 
 export const MESES_MAX_CORTA_CADUCIDAD = 12;
@@ -21,9 +17,7 @@ export const DIAS_MAX_CORTA_CADUCIDAD = 365;
 
 /** ¿La fecha de caducidad está a menos de 365 días de hoy (comparando días calendario)? Una fecha ya vencida también cuenta. */
 export function vigenciaCorta(fecha: Date | null | undefined, hoy: Date = new Date()): boolean {
-  if (!fecha) return false;
-  const dia = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return (dia(fecha) - dia(hoy)) / 86_400_000 < DIAS_MAX_CORTA_CADUCIDAD;
+  return quedanMenosDe(fecha, reglaCc().meses, hoy);
 }
 export const ALMACEN_CORTA_CADUCIDAD = '1032';
 
@@ -51,13 +45,13 @@ export function evaluarCortaCaducidad(
   fechaCaducidad: string | null | undefined,
   almacen: string | null | undefined,
   hoy: Date = new Date(),
-  mesesMaximos: number = MESES_MAX_CORTA_CADUCIDAD,
+  mesesMaximos?: number,
 ): ResultadoCortaCaducidad {
   const dias = diasHasta(fechaCaducidad, hoy);
   const mesesRestantes = dias == null ? null : Math.round((dias / 30.4375) * 10) / 10;
   // Con el umbral por omisión (12 m) manda la regla de negocio en días: < 365.
-  const porVigencia = dias != null && (mesesMaximos === MESES_MAX_CORTA_CADUCIDAD ? dias < DIAS_MAX_CORTA_CADUCIDAD : (mesesRestantes ?? Infinity) <= mesesMaximos);
-  const porAlmacen = (almacen ?? '').toString().trim() === ALMACEN_CORTA_CADUCIDAD;
+  const porVigencia = dias != null && (mesesMaximos === undefined ? dias < diasDeMeses(reglaCc().meses) : (mesesRestantes ?? Infinity) <= mesesMaximos);
+  const porAlmacen = esAlmacenCc(almacen);
 
   if (!porVigencia && !porAlmacen) {
     return { esCortaCaducidad: false, motivo: null, mesesRestantes };

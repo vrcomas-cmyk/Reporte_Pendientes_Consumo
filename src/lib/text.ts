@@ -8,6 +8,13 @@
 /** Trim-to-empty string coercion. `null`/`undefined`/numbers → safe string. */
 export const norm = (v: unknown): string => (v == null ? '' : String(v)).trim();
 
+/** Forma ÚNICA de un código (material, centro, almacén) para cruzar fuentes: texto, sin espacios, sin el ".0" de las celdas
+ * numéricas y sin ceros a la izquierda ("000511010", "511010.0" y 511010 → "511010"). Los alfanuméricos solo se recortan. */
+export function claveCodigo(v: unknown): string {
+  const s = norm(v).replace(/^(\d+)\.0+$/, '$1');
+  return /^\d+$/.test(s) ? s.replace(/^0+(?=\d)/, '') : s;
+}
+
 /**
  * Numeric coercion used heavily by mappers/aggregators.
  *

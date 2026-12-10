@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { rutaRetirada } from '@/lib/modoLibros';
 import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -35,6 +35,8 @@ import { cn } from '@/lib/utils';
 import { useUiStore } from '@/store/uiStore';
 import { usePermissionsStore } from '@/store/permissionsStore';
 import { canViewModule } from '@/core/permissions';
+import { useAvisosStore } from '@/store/avisosStore';
+import { contarAvisosAbiertos } from '@/services/avisosOfertasService';
 
 // `moduleKey` matches the route path minus the leading slash ('/' -> 'dashboard')
 // and `degasa_modules.key` — see supabase/migrations/0002_permissions_and_connectors.sql.
@@ -82,6 +84,7 @@ const NAV_GROUPS_TODOS = [
   {
     label: 'Comercial',
     items: [
+      { to: '/mis-ofertas', moduleKey: 'mis-ofertas', label: 'Mis ofertas', icon: PackageCheck },
       { to: '/ofertas-traslados', moduleKey: 'ofertas-traslados', label: 'Ofertas y traslados', icon: PackageCheck },
       { to: '/comodato-libros', moduleKey: 'comodato-libros', label: 'Comodato (libros)', icon: HandCoins },
       { to: '/comodato', moduleKey: 'comodato', label: 'Comodato vs. facturación', icon: HandCoins },
@@ -121,6 +124,16 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
   const collapsed = useUiStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
   const perms = usePermissionsStore((s) => s.perms);
+  // Contador de avisos de «Mis ofertas»: una consulta ligera al abrir y al volver a la pestaña (no hay sondeo).
+  const avisosAbiertos = useAvisosStore((s) => s.abiertos);
+  const veAvisos = canViewModule(perms, 'mis-ofertas');
+  useEffect(() => {
+    if (!veAvisos) return;
+    const cuenta = () => { void contarAvisosAbiertos().then((n) => useAvisosStore.getState().poner(n)).catch(() => undefined); };
+    cuenta();
+    window.addEventListener('focus', cuenta);
+    return () => window.removeEventListener('focus', cuenta);
+  }, [veAvisos]);
   const visibleGroups = NAV_GROUPS
     .map((g) => ({ ...g, items: g.items.filter((item) => canViewModule(perms, item.moduleKey)) }))
     .filter((g) => g.items.length > 0);
@@ -219,6 +232,9 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
                       )}
                       <item.icon className={cn('size-4 shrink-0', isActive && 'text-accent')} />
                       {expanded && <span className="truncate">{item.label}</span>}
+                      {item.moduleKey === 'mis-ofertas' && avisosAbiertos > 0 && (
+                        <span className={cn('rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-fg', expanded ? 'ml-auto' : 'absolute right-1 top-1')} aria-label={`${avisosAbiertos} avisos abiertos`}>{avisosAbiertos}</span>
+                      )}
                     </>
                   )}
                 </NavLink>

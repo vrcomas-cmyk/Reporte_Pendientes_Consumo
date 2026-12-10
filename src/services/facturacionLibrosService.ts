@@ -14,7 +14,7 @@ import { mapFacMensualCam, mapResumenFac } from '@/core/mappers';
 import type { FacMensualCamRow, ResumenFacRow } from '@/core/types';
 import type { DatosFacturacion } from '@/core/facturacionLibros';
 import { useFacturacionStore, type InfoLibroFac } from '@/store/facturacionStore';
-import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { fetchWithTimeout, SIN_REINTENTOS_PROXY } from '@/lib/fetchWithTimeout';
 import { logInfo, logWarn } from '@/lib/logError';
 import { FAC_DERIVADOS_ESQUEMA, deleteLibrosFacturacion, getLibroFacturacion, getLibrosFacturacionDeAUno, getMetaLibrosFacturacion, guardarDerivadosFac, leerDerivadosFac, putLibroFacturacion } from '@/repositories/facturacionCache';
 import type { RFIndex } from '@/core/resumenFac';
@@ -36,6 +36,8 @@ interface LibroManifiesto {
   periodo: string;
   orden: number;
   ultimaModificacion: string;
+  /** Fecha de Drive + nº de filas (scripts nuevos). Es lo que se compara para saber si el libro cambió: la fecha sola podía no moverse al anexar filas. */
+  firma?: string;
   totalRows: number;
   chunkSize?: number;
   /** El Apps Script ya entrega el precio mínimo / máximo de las líneas de cada fila. */
@@ -67,11 +69,14 @@ function errorDeScript(data: unknown): string | null {
   return null;
 }
 
-async function fetchManifiesto(): Promise<LibroManifiesto[]> {
-  const url = `${await requireUrl()}?action=fac_manifest${await paramCarpeta()}`;
+/** Versión con la que se guarda / compara un libro en la caché local. */
+const versionDe = (l: LibroManifiesto): string => l.firma || l.ultimaModificacion;
+
+async function fetchManifiesto(fresco = false): Promise<LibroManifiesto[]> {
+  const url = `${await requireUrl()}?action=fac_manifest${fresco ? '&fresco=1' : ''}${await paramCarpeta()}`;
   return withRetries('facturación: libros', async () => {
     try {
-      const res = await fetchWithTimeout(url, { cache: 'no-store' }, MANIFEST_TIMEOUT_MS);
+      const res = await fetchWithTimeout(url, { cache: 'no-store' }, MANIFEST_TIMEOUT_MS, SIN_REINTENTOS_PROXY);
       if (!res.ok) throw new Error(`HTTP ${res.status} al consultar los libros de facturación.`);
       const data: unknown = await res.json();
       const err = errorDeScript(data);
@@ -95,14 +100,19 @@ async function fetchBloque(libro: LibroManifiesto, offset: number, limit: number
   const url = `${await requireUrl()}?${params.toString()}${await paramCarpeta()}`;
   return withRetries(`facturación ${libro.periodo} offset=${offset}`, () => limitadorAppsScript(async () => {
     try {
-      const res = await fetchWithTimeout(url, { cache: 'no-store' }, CHUNK_TIMEOUT_MS);
+      const res = await fetchWithTimeout(url, { cache: 'no-store' }, CHUNK_TIMEOUT_MS, SIN_REINTENTOS_PROXY);
       if (!res.ok) throw new Error(`HTTP ${res.status} al leer el libro ${libro.nombre}.`);
       const data: unknown = await res.json();
       const err = errorDeScript(data);
       if (err) throw new Error(err);
-      const { columnas, rows, presupuesto } = (data ?? {}) as { columnas?: unknown; rows?: unknown; presupuesto?: unknown };
+      const { columnas, rows, presupuesto, descartadas } = (data ?? {}) as { columnas?: unknown; rows?: unknown; presupuesto?: unknown; descartadas?: { filas?: number; importe?: number; ejemplos?: string[] } };
       if (!Array.isArray(columnas) || !Array.isArray(rows)) {
         throw new Error(`Formato de respuesta inesperado en ${libro.nombre} — ¿el Apps Script tiene desplegada la última versión? (ver docs/apps-script-pedidos.md)`);
+      }
+      if (descartadas?.filas) {
+        const msg = `${libro.nombre}: ${descartadas.filas} renglón(es) con fecha ilegible no se sumaron ($${Math.round(descartadas.importe ?? 0).toLocaleString('es-MX')}). ${(descartadas.ejemplos ?? []).join('; ')}`;
+        descartesSync.push(msg);
+        void logWarn('facturacion-filas-descartadas', msg);
       }
       return { filas: filasDeBloque(columnas.map(String), rows as unknown[][]), pto: presupuestoDeBloque(presupuesto) };
     } catch (e) {
@@ -119,6 +129,8 @@ interface EstadoLibro {
 }
 
 let infoUltima: InfoLibroFac[] = [];
+/** Avisos de renglones que el script no pudo leer en la última descarga. */
+let descartesSync: string[] = [];
 let enCurso: Promise<TabsFacturacion> | null = null;
 let ultimo: { at: number; tabs: TabsFacturacion } | null = null;
 /** Dos pestañas (Resumen_Fac y Fac_Mensual_CAM) piden lo mismo en el mismo sync: se reutiliza el resultado reciente. */
@@ -147,10 +159,13 @@ interface OpcionesDescarga {
   soloSiCambio?: boolean;
   /** Vuelve a bajar TODOS los libros. La caché anterior se conserva hasta que cada libro nuevo baja completo (no se borra antes). */
   forzar?: boolean;
+  /** Pide al script el manifiesto recién leído de Drive (sin su caché de 5 min): sincronización manual. */
+  fresco?: boolean;
 }
 
-async function descargar(onProgress?: (mensaje: string, fraccion: number) => void, { soloSiCambio = false, forzar = false }: OpcionesDescarga = {}): Promise<TabsFacturacion | null> {
-  const manifiesto = (await fetchManifiesto()).sort((a, b) => a.orden - b.orden);
+async function descargar(onProgress?: (mensaje: string, fraccion: number) => void, { soloSiCambio = false, forzar = false, fresco = false }: OpcionesDescarga = {}): Promise<TabsFacturacion | null> {
+  descartesSync = [];
+  const manifiesto = (await fetchManifiesto(fresco || forzar)).sort((a, b) => a.orden - b.orden);
   if (manifiesto.length === 0) throw new Error('No hay libros de facturación en la carpeta de Drive.');
 
   // Solo metadatos (id, fecha de modificación, nº de filas): no se deserializan las ~500 mil filas para saber qué cambió.
@@ -163,7 +178,7 @@ async function descargar(onProgress?: (mensaje: string, fraccion: number) => voi
   const descargados = new Map<string, { rows: FilaFac[]; pto: PtoFila[] }>();
   const pendientes: EstadoLibro[] = manifiesto
     // También se rebaja un libro que se guardó sin precios si el script ya los entrega (si no, el mínimo / máximo seguiría siendo aproximado).
-    .filter((l) => forzar || porId.get(l.id)?.ultimaModificacion !== l.ultimaModificacion || (!!l.conPrecios && !porId.get(l.id)?.conPrecios) || (!!l.conFechas && !porId.get(l.id)?.conFechas) || (!!l.conDims && !porId.get(l.id)?.conDims))
+    .filter((l) => forzar || porId.get(l.id)?.ultimaModificacion !== versionDe(l) || (!!l.conPrecios && !porId.get(l.id)?.conPrecios) || (!!l.conFechas && !porId.get(l.id)?.conFechas) || (!!l.conDims && !porId.get(l.id)?.conDims))
     // Los libros más grandes primero: los bloques se encolan en este orden y así no queda uno largo al final.
     .sort((a, b) => b.totalRows - a.totalRows)
     .map((libro) => ({ libro, limit: libro.chunkSize || 5_000, bloques: [], error: null }));
@@ -205,20 +220,20 @@ async function descargar(onProgress?: (mensaje: string, fraccion: number) => voi
     }
     const rows = agregarFilas(estado.bloques.flatMap((b) => b.filas));
     const pto = agregarPresupuesto(estado.bloques.flatMap((b) => b.pto));
-    const fila = { id: libro.id, nombre: libro.nombre, orden: libro.orden, ultimaModificacion: libro.ultimaModificacion, rows, pto };
+    const fila = { id: libro.id, nombre: libro.nombre, orden: libro.orden, ultimaModificacion: versionDe(libro), rows, pto };
     descargados.set(libro.id, { rows, pto });
-    porId.set(libro.id, { id: libro.id, nombre: libro.nombre, orden: libro.orden, ultimaModificacion: libro.ultimaModificacion, filas: rows.length, conPrecios: (rows[0]?.length ?? 0) > 12, conFechas: (rows[0]?.length ?? 0) > 14, conDims: (rows[0]?.length ?? 0) > 15 });
+    porId.set(libro.id, { id: libro.id, nombre: libro.nombre, orden: libro.orden, ultimaModificacion: versionDe(libro), filas: rows.length, conPrecios: (rows[0]?.length ?? 0) > 12, conFechas: (rows[0]?.length ?? 0) > 14, conDims: (rows[0]?.length ?? 0) > 15 });
     // La caché es secundaria: si falla (cuota), el libro igual se usa en esta sesión.
     await putLibroFacturacion(fila).catch((e) => logWarn('facturacion-cache-put', e instanceof Error ? e.message : String(e)));
   }));
   if (fallidos.length > 0) void logWarn('facturacion-libros-parcial', `Se usó la copia anterior de: ${fallidos.join(' | ')}`);
   if (pendientes.length > 0) void logInfo('facturacion-libros', `${pendientes.length} libro(s) descargados de ${manifiesto.length}`);
 
-  infoUltima = manifiesto.map((l) => ({ nombre: l.nombre, filas: porId.get(l.id)?.filas ?? 0, modificado: l.ultimaModificacion, conPrecios: !!porId.get(l.id)?.conPrecios, conFechas: !!porId.get(l.id)?.conFechas, conDims: !!porId.get(l.id)?.conDims }));
+  infoUltima = manifiesto.map((l) => ({ nombre: l.nombre, filas: porId.get(l.id)?.filas ?? 0, modificado: versionDe(l), conPrecios: !!porId.get(l.id)?.conPrecios, conFechas: !!porId.get(l.id)?.conFechas, conDims: !!porId.get(l.id)?.conDims }));
   if (soloSiCambio) {
     // ¿Lo que hay cargado en el store ya es esto mismo? (el sync del reporte también guarda libros en la caché sin pasar por el store)
     const enStore = new Map(useFacturacionStore.getState().libros.map((x) => [x.nombre, x.modificado]));
-    const igual = manifiesto.every((l) => enStore.get(l.nombre) === l.ultimaModificacion || (fallidos.length > 0 && fallidos.some((f) => f.startsWith(l.nombre + ':'))));
+    const igual = manifiesto.every((l) => enStore.get(l.nombre) === versionDe(l) || (fallidos.length > 0 && fallidos.some((f) => f.startsWith(l.nombre + ':'))));
     if (igual && pendientes.length === fallidos.length) return null;
   }
 
@@ -319,13 +334,15 @@ export async function persistirDerivadosFacturacion(filas: ResumenFacRow[], rf: 
 export interface ResultadoSyncFacturacion {
   /** Libros que existen en la carpeta. */
   libros: number;
+  /** Renglones con importe que el script no pudo leer (fecha ilegible): no entran al total. */
+  descartes: string[];
 }
 
 /** Sincroniza la facturación desde la carpeta de Drive. Primera vez (sin caché) baja TODOS los libros; después solo
  * los que cambiaron (`ultimaModificacion`). `forzar` vuelve a bajar todo (la caché anterior se reemplaza libro por libro, no se borra antes). */
-export async function syncFacturacion({ forzar = false }: { forzar?: boolean } = {}): Promise<ResultadoSyncFacturacion> {
+export async function syncFacturacion({ forzar = false, fresco = false }: { forzar?: boolean; fresco?: boolean } = {}): Promise<ResultadoSyncFacturacion> {
   const store = useFacturacionStore.getState();
-  if (store.syncing) return { libros: store.libros.length };
+  if (store.syncing) return { libros: store.libros.length, descartes: [] };
   store.start();
   try {
     if (forzar) ultimo = null;
@@ -333,13 +350,14 @@ export async function syncFacturacion({ forzar = false }: { forzar?: boolean } =
     // Con datos ya cargados, solo se rearma todo si algún libro cambió en Drive; si no, el store queda con la misma referencia
     // (nada se vuelve a calcular). "Forzar" baja todo de nuevo SIN borrar la caché antes: si falla, la anterior sigue ahí.
     const hayDatos = (store.resumenFac?.length ?? 0) > 0;
-    const tabs = forzar || hayDatos ? await descargar(alProgreso, { soloSiCambio: hayDatos && !forzar, forzar }) : await cargarFacturacionLibros(alProgreso);
+    if (fresco) ultimo = null;
+    const tabs = forzar || hayDatos ? await descargar(alProgreso, { soloSiCambio: hayDatos && !forzar, forzar, fresco }) : await cargarFacturacionLibros(alProgreso);
     if (!tabs) {
       useFacturacionStore.getState().revisado(infoUltima);
-      return { libros: infoUltima.length };
+      return { libros: infoUltima.length, descartes: [...descartesSync] };
     }
     useFacturacionStore.getState().completar(await datosFacturacionDeTabs(tabs), infoUltima);
-    return { libros: infoUltima.length };
+    return { libros: infoUltima.length, descartes: [...descartesSync] };
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : String(e);
     useFacturacionStore.getState().fallar(mensaje);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agregarSerie, compararPeriodos, extremosDePrecio, desplazarMes, periodoAnioEnCurso, serieMensualMaterial, ultimosMesesCerrados, desplazarPeriodo, opcionesPeriodo, periodoAnterior, variacionPct } from './comparativoPeriodos';
+import { agregarSerie, compararPeriodos, extremosDePrecio, desplazarMes, periodoAnioEnCurso, serieMensualMaterial, ultimosMesesCerrados, desplazarPeriodo, opcionesPeriodo, periodoAnterior, variacionPct, periodosYTD, rfPorGruposCliente } from './comparativoPeriodos';
 import { buildEnrich } from './enrich';
 import { buildRF } from './resumenFac';
 import type { CatalogSnapshot, ResumenFacRow } from './types';
@@ -164,5 +164,51 @@ describe('mínimo y máximo con el precio de las líneas (libros nuevos)', () =>
     const r = compararPeriodos(rf, e, null, { desde: '09/2026', hasta: '09/2026' }, 'material', {}, ['102000']);
     expect(r.filas[0]!.precios!.b).toMatchObject({ min: 61.15, max: 65 });
     expect(r.filas[0]!.precios!.b.prom).toBeCloseTo(63.075);
+  });
+});
+
+describe('periodosYTD', () => {
+  const hoy = new Date(2026, 10, 30); // 30/11/2026
+  const meses = ['01/2025', '02/2025', '03/2025', '04/2025', '05/2025', '06/2025', '07/2025', '08/2025', '09/2025', '10/2025', '11/2025',
+    '01/2026', '02/2026', '03/2026', '04/2026', '05/2026', '06/2026', '07/2026', '08/2026', '09/2026', '10/2026', '11/2026'];
+  it('por omisión hasta el último mes cerrado', () => {
+    const r = periodosYTD(meses, hoy)!;
+    expect(r.B).toEqual({ desde: '01/2026', hasta: '10/2026' });
+    expect(r.A).toEqual({ desde: '01/2025', hasta: '10/2025' });
+    expect(r.incluyeMesEnCurso).toBe(false);
+    expect(r.mesesFaltantes).toEqual([]);
+  });
+  it('con el mes en curso lo incluye en ambos lados', () => {
+    const r = periodosYTD(meses, hoy, true)!;
+    expect(r.B.hasta).toBe('11/2026');
+    expect(r.A.hasta).toBe('11/2025');
+  });
+  it('reporta meses faltantes', () => {
+    const r = periodosYTD(meses.filter((m) => m !== '03/2025'), hoy)!;
+    expect(r.mesesFaltantes).toEqual(['03/2025']);
+  });
+  it('en enero sin el mes en curso no hay periodo', () => {
+    expect(periodosYTD(meses, new Date(2026, 0, 15))).toBeNull();
+  });
+});
+
+describe('rfPorGruposCliente', () => {
+  const base = {
+    rows: [
+      { material: 'M1', mesAno: '01/2026', cantidadFacturada: 1, importeFacturado: 100, gpoCte: '10' },
+      { material: 'M1', mesAno: '01/2026', cantidadFacturada: 2, importeFacturado: 50, gpoCte: '18' },
+      { material: 'M2', mesAno: '02/2026', cantidadFacturada: 3, importeFacturado: 30, gpoCte: '' },
+    ],
+    mat: new Map(),
+  } as unknown as Parameters<typeof rfPorGruposCliente>[0];
+  const grupoDe = (c: string) => ({ '10': 'HOSPITALES', '18': 'GOBIERNO' } as Record<string, string>)[c] ?? '';
+  it('sin selección devuelve el mismo índice', () => {
+    expect(rfPorGruposCliente(base, [], grupoDe)).toBe(base);
+  });
+  it('rehace la serie por material solo con los grupos elegidos', () => {
+    const r = rfPorGruposCliente(base, ['HOSPITALES', '(sin grupo)'], grupoDe);
+    expect(r.mat.get('M1')).toEqual([{ mes: '01/2026', cant: 1, imp: 100 }]);
+    expect(r.mat.get('M2')?.[0]?.imp).toBe(30);
+    expect(r.rows).toHaveLength(2);
   });
 });

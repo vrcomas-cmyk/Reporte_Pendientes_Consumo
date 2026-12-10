@@ -1,11 +1,11 @@
 import { supabase } from '@/lib/supabaseClient';
+import { emailLocal } from '@/lib/sesionLocal';
 import { db } from './db';
 import type { OfertaRepository } from './OfertaRepository';
 import type { Oferta } from '@/core/types';
 
 async function currentEmail(): Promise<string> {
-  const { data } = await supabase.auth.getUser();
-  return data.user?.email ?? 'desconocido';
+  return emailLocal('desconocido');
 }
 
 /** Columnas del módulo «Ofertas y traslados» (solo las presentes: sirve para insert y update parcial). */
@@ -85,6 +85,12 @@ export class SupabaseOfertaRepository implements OfertaRepository {
     const id = data.local_id as number;
     await db.ofertas.put({ ...o, id, creadoPor, fechaOferta });
     return id;
+  }
+
+  async deleteOferta(id: number): Promise<void> {
+    const { error } = await supabase.from('degasa_ofertas').delete().eq('local_id', id);
+    if (error) throw error;
+    await db.ofertas.delete(id);
   }
 
   async updateOferta(id: number, patch: Partial<Oferta>): Promise<void> {

@@ -61,9 +61,10 @@ describe('PreciosAutorizados · mismas condiciones que Precios', () => {
 
 describe('condicionDeLote · un PNC que vence pronto también es corta caducidad', () => {
   const HOY = new Date(2026, 9, 8);
-  it('PNC con ≤ 12 meses suma «Corta caducidad»; con más no', () => {
+  it('PNC con menos de 12 meses suma «Corta caducidad»; con 12 o más no', () => {
     expect(condicionDeLote('PNC', '2027-04-08', HOY)).toBe('PNC/Corta caducidad');
-    expect(condicionDeLote('PNC', '8/10/2027', HOY)).toBe('PNC/Corta caducidad'); // el último día cuenta
+    expect(condicionDeLote('PNC', '7/10/2027', HOY)).toBe('PNC/Corta caducidad');
+    expect(condicionDeLote('PNC', '8/10/2027', HOY)).toBe('PNC'); // 12 meses exactos ya no pide precio
     expect(condicionDeLote('PNC', '9/10/2027', HOY)).toBe('PNC');
     expect(condicionDeLote('PNC', '2030-01-01', HOY)).toBe('PNC');
   });

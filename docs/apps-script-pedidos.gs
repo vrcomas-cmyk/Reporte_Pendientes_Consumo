@@ -9,7 +9,7 @@
 // el codigo anterior.
 
 // Carpeta de Drive que contiene los libros "1Q 2024", "2Q 2024", etc.
-const CARPETA_ID = "1D3hAlfOLXw7jGUIbPYdm_5yGKaaehGsd";
+const CARPETA_ID = "1OU-WUd7NQI4HCdlj7RXtcUUTfAN8muMb";
 const DEFAULT_CHUNK_SIZE = 5000;
 const MAX_CHUNK_SIZE = 20000;
 const CACHE_MANIFIESTO_SEG = 60;
@@ -86,7 +86,7 @@ function doGet(e) {
     } else if (action === "hoja") {
       result = obtenerHojaCruda(params);
     } else if (action === "fac_manifest") {
-      result = obtenerManifiestoFacturacion(_carpetaFac(params));
+      result = obtenerManifiestoFacturacion(_carpetaFac(params), params.fresco === "1");
     } else if (action === "fac_chunk") {
       result = obtenerChunkFacturacion(params);
     } else {
@@ -584,10 +584,15 @@ function _carpetaFac(params) {
   return /^[A-Za-z0-9_-]{15,100}$/.test(c) ? c : FAC_CARPETA_ID;
 }
 
-function obtenerManifiestoFacturacion(carpetaId) {
+// Un libro editado hace menos de esto se vuelve a abrir para contar sus filas en cada manifiesto: la fecha de
+// modificacion de Drive puede tardar en reflejar datos pegados / anexados, y con ella sola se cortaban las filas nuevas.
+const FAC_RECIENTE_MS = 7 * 24 * 3600 * 1000;
+
+// `fresco`: sincronizacion manual -> no se usa el manifiesto guardado en cache (si no, durante 5 min un libro recien subido no se veia).
+function obtenerManifiestoFacturacion(carpetaId, fresco) {
   carpetaId = carpetaId || FAC_CARPETA_ID;
   var cache = CacheService.getScriptCache();
-  var guardado = cache.get("fac_manifest_" + carpetaId + "_v6");
+  var guardado = fresco ? null : cache.get("fac_manifest_" + carpetaId + "_v7");
   if (guardado) return JSON.parse(guardado);
 
   // Todos los Sheets de la carpeta Y de sus subcarpetas (Q1, Q2...). Un libro sin "1Q 2024" en el nombre
@@ -601,7 +606,14 @@ function obtenerManifiestoFacturacion(carpetaId) {
 
     var actualizado = archivo.getLastUpdated();
     var info = _infoLibroFacturacion(archivo.getId(), actualizado.getTime(), null);
+    if (Date.now() - actualizado.getTime() < FAC_RECIENTE_MS) {
+      // Conteo real (no el guardado por version): si crecio sin que cambiara la fecha, la firma cambia y la app lo vuelve a bajar.
+      var filasReales = Math.max(SpreadsheetApp.openById(archivo.getId()).getSheets()[0].getLastRow() - 1, 0);
+      if (filasReales !== info.totalRows) info = { totalRows: filasReales, formato: info.formato };
+    }
     libros.push({
+      // Lo que la app compara para saber si un libro cambio: fecha de Drive + numero de filas.
+      firma: actualizado.toISOString() + "|" + info.totalRows,
       id: archivo.getId(),
       nombre: archivo.getName(),
       periodo: periodo ? periodo.trimestre + "Q " + periodo.anio : archivo.getName(),
@@ -618,7 +630,7 @@ function obtenerManifiestoFacturacion(carpetaId) {
 
   var resultado = { ok: true, libros: libros };
   try {
-    cache.put("fac_manifest_" + carpetaId + "_v6", JSON.stringify(resultado), FAC_CACHE_MANIFIESTO_SEG);
+    cache.put("fac_manifest_" + carpetaId + "_v7", JSON.stringify(resultado), FAC_CACHE_MANIFIESTO_SEG);
   } catch (error) {
     // Cache lleno: solo se pierde la optimizacion.
   }
@@ -648,8 +660,10 @@ function obtenerChunkFacturacion(params) {
   var limit = Math.min(Math.max(parseInt(params.limit || FAC_CHUNK_SIZE, 10) || FAC_CHUNK_SIZE, 1), MAX_CHUNK_SIZE);
   var hoja = SpreadsheetApp.openById(fileId).getSheets()[0];
   var info = _infoLibroFacturacion(fileId, version, hoja);
-  var totalRows = info.totalRows;
-  var base = { ok: true, fileId: fileId, nombre: nombreLibro, columnas: FAC_COLUMNAS, offset: offset, limit: limit, totalRows: totalRows, nextOffset: null, rows: [], presupuesto: [] };
+  // Filas REALES de la hoja (ya abierta, cuesta poco): el conteo guardado por version podia quedarse corto y cortar las filas nuevas.
+  var totalRows = Math.max(hoja.getLastRow() - 1, 0);
+  // `descartadas`: renglones con importe que no se pudieron leer (fecha ilegible). La app los avisa en vez de omitirlos en silencio.
+  var base = { ok: true, fileId: fileId, nombre: nombreLibro, columnas: FAC_COLUMNAS, offset: offset, limit: limit, totalRows: totalRows, nextOffset: null, rows: [], presupuesto: [], descartadas: { filas: 0, importe: 0, ejemplos: [] } };
 
   if (totalRows === 0 || offset >= totalRows) return base;
 
@@ -671,7 +685,15 @@ function obtenerChunkFacturacion(params) {
     if (_filaVacia(f)) continue;
 
     var mes = _mesDeFecha(f[idx.fecha], formato, zona);
-    if (!mes) continue;
+    if (!mes) {
+      var impPerdido = _numero(f[idx.importe]);
+      if (impPerdido !== 0 || _numero(f[idx.cantidad]) !== 0) {
+        base.descartadas.filas++;
+        base.descartadas.importe += impPerdido;
+        if (base.descartadas.ejemplos.length < 5) base.descartadas.ejemplos.push("fila " + (offset + 2 + i) + ": fecha '" + _texto(f[idx.fecha]) + "'");
+      }
+      continue;
+    }
 
     // Material sin el 0 inicial (0511010 -> 511010): asi coincide con el resto de los reportes.
     var campos = [mes, _texto(f[idx.solicitante]), _texto(f[idx.razon]), _texto(f[idx.destinatario]), _texto(f[idx.material]).replace(/^0(\d+)$/, "$1"),

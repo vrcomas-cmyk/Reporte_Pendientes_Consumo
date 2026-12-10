@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { Toaster } from '@/components/feedback/Toaster';
 import { AnalyticsProvider } from '@/modules/analytics/AnalyticsContext';
 import { PanelHost } from '@/modules/analytics/PanelHost';
+import { ParecidosDialog } from '@/modules/parecidos/ParecidosDialog';
 import { TilesOcultosControl } from '@/modules/analytics/ui/TilesOcultosControl';
 import { GlobalCopyMenu } from '@/components/navigation/GlobalCopyMenu';
 import { useSolicitudStore } from '@/store/solicitudStore';
@@ -17,6 +18,7 @@ import { useConocimientoStore } from '@/store/conocimientoStore';
 import { useScoringWeightsStore } from '@/store/scoringWeightsStore';
 import { useNombresStore } from '@/store/nombresStore';
 import { useGruposExcluidosStore } from '@/store/gruposExcluidosStore';
+import { useReglaCcStore } from '@/store/reglaCcStore';
 import { useTrasladosStore, iniciarSeguimientoTraslados } from '@/store/trasladosStore';
 
 // Only the shell (AppShell/Topbar/Sidebar) stays eager for instant first
@@ -30,9 +32,7 @@ import { useTrasladosStore, iniciarSeguimientoTraslados } from '@/store/traslado
 // every load before this. Cuts the initial bundle from a single ~1.5 MB
 // chunk to shell + per-view chunks.
 const DashboardPage = lazy(() => import('@/modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
-const HoyPage = lazy(() => import('@/modules/dashboard/HoyPage').then((m) => ({ default: m.HoyPage })));
 const UploadPage = lazy(() => import('@/modules/upload/UploadPage').then((m) => ({ default: m.UploadPage })));
-const ComodatoPage = lazy(() => import('@/modules/comodato/ComodatoPage').then((m) => ({ default: m.ComodatoPage })));
 const ResultsPage = lazy(() => import('@/modules/results/ResultsPage').then((m) => ({ default: m.ResultsPage })));
 const HistoryPage = lazy(() => import('@/modules/history/HistoryPage').then((m) => ({ default: m.HistoryPage })));
 const LogsPage = lazy(() => import('@/modules/logs/LogsPage').then((m) => ({ default: m.LogsPage })));
@@ -49,15 +49,17 @@ const ConsumoPage = lazy(() => import('@/modules/consumo/ConsumoPage').then((m) 
 const ResumenSinPage = lazy(() => import('@/modules/resumenSin/ResumenSinPage').then((m) => ({ default: m.ResumenSinPage })));
 const AnalisisPage = lazy(() => import('@/modules/analisis/AnalisisPage').then((m) => ({ default: m.AnalisisPage })));
 const PreciosPage = lazy(() => import('@/modules/precios/PreciosPage').then((m) => ({ default: m.PreciosPage })));
-const IncrementoPage = lazy(() => import('@/modules/incremento/IncrementoPage').then((m) => ({ default: m.IncrementoPage })));
 const AnalisisDirectivoPage = lazy(() => import('@/modules/analisisDirectivo/AnalisisDirectivoPage').then((m) => ({ default: m.AnalisisDirectivoPage })));
 const SolicitudesPage = lazy(() => import('@/modules/solicitudes/SolicitudesPage').then((m) => ({ default: m.SolicitudesPage })));
 const AdminPage = lazy(() => import('@/modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 const OportunidadesPage = lazy(() => import('@/modules/oportunidades/OportunidadesPage').then((m) => ({ default: m.OportunidadesPage })));
 const Material360Page = lazy(() => import('@/modules/oportunidades/Material360Page').then((m) => ({ default: m.Material360Page })));
 const ClientesPage = lazy(() => import('@/modules/oportunidades/ClientesPage').then((m) => ({ default: m.ClientesPage })));
+const MisOfertasPage = lazy(() => import('@/modules/misOfertas/MisOfertasPage').then((m) => ({ default: m.MisOfertasPage })));
 const OfertasTrasladosPage = lazy(() => import('@/modules/ofertasTraslados/OfertasTrasladosPage').then((m) => ({ default: m.OfertasTrasladosPage })));
 const OfertasClientePage = lazy(() => import('@/modules/oportunidades/OfertasClientePage').then((m) => ({ default: m.OfertasClientePage })));
+
+const PortalOferta = lazy(() => import('@/modules/portalOferta/PortalOferta').then((m) => ({ default: m.PortalOferta })));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false } },
@@ -80,6 +82,8 @@ function HidratarStores() {
   const hydrateNombres = useNombresStore((s) => s.hydrate);
   const hydrateGruposExcluidos = useGruposExcluidosStore((s) => s.hydrate);
   const hydrateTraslados = useTrasladosStore((s) => s.hydrate);
+  const hydrateReglaCc = useReglaCcStore((s) => s.hydrate);
+  useEffect(() => { void hydrateReglaCc(); }, [hydrateReglaCc]);
   useEffect(() => {
     const seguro = (p: Promise<unknown> | void) => { void Promise.resolve(p).catch((e) => console.error('[hydrate]', e)); };
     seguro(hydrateSolicitudes());
@@ -92,7 +96,11 @@ function HidratarStores() {
   return null;
 }
 
+/** `/o/:clave` es la liga pública de una oferta: se pinta fuera de AuthGate y sin hidratar nada del portal. */
+const CLAVE_PORTAL = window.location.pathname.match(/^\/o\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+
 function App() {
+  if (CLAVE_PORTAL) return <Suspense fallback={<RouteFallback />}><PortalOferta clave={CLAVE_PORTAL} /></Suspense>;
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
@@ -104,7 +112,6 @@ function App() {
               <Routes>
                 <Route element={<AppShell />}>
                   {!SOLO_LIBROS && <Route path="/" element={<ModuleGuard moduleKey="dashboard"><Suspense fallback={<RouteFallback />}><DashboardPage /></Suspense></ModuleGuard>} />}
-                  <Route path="/hoy" element={<ModuleGuard moduleKey="hoy"><Suspense fallback={<RouteFallback />}><HoyPage /></Suspense></ModuleGuard>} />
                   <Route path="/carga" element={<ModuleGuard moduleKey="carga"><Suspense fallback={<RouteFallback />}><UploadPage /></Suspense></ModuleGuard>} />
                   {!SOLO_LIBROS && <Route path="/resultados" element={<ModuleGuard moduleKey="resultados"><Suspense fallback={<RouteFallback />}><ResultsPage /></Suspense></ModuleGuard>} />}
                   {!SOLO_LIBROS && <Route path="/inventario" element={<ModuleGuard moduleKey="inventario"><Suspense fallback={<RouteFallback />}><InventarioPage /></Suspense></ModuleGuard>} />}
@@ -118,17 +125,16 @@ function App() {
                   {!SOLO_LIBROS && <Route path="/resumen-sin" element={<ModuleGuard moduleKey="resumen-sin"><Suspense fallback={<RouteFallback />}><ResumenSinPage /></Suspense></ModuleGuard>} />}
                   <Route path="/analisis" element={<ModuleGuard moduleKey="analisis"><Suspense fallback={<RouteFallback />}><AnalisisPage /></Suspense></ModuleGuard>} />
                   <Route path="/precios" element={<ModuleGuard moduleKey="precios"><Suspense fallback={<RouteFallback />}><PreciosPage /></Suspense></ModuleGuard>} />
-                  <Route path="/incremento" element={<ModuleGuard moduleKey="incremento"><Suspense fallback={<RouteFallback />}><IncrementoPage /></Suspense></ModuleGuard>} />
                   <Route path="/analisis-directivo" element={<ModuleGuard moduleKey="analisis-directivo"><Suspense fallback={<RouteFallback />}><AnalisisDirectivoPage /></Suspense></ModuleGuard>} />
                   <Route path="/comparativo" element={<ModuleGuard moduleKey="comparativo"><Suspense fallback={<RouteFallback />}><ComparativoPage /></Suspense></ModuleGuard>} />
                   <Route path="/oportunidades" element={<ModuleGuard moduleKey="oportunidades"><Suspense fallback={<RouteFallback />}><OportunidadesPage /></Suspense></ModuleGuard>} />
+                  <Route path="/mis-ofertas" element={<ModuleGuard moduleKey="mis-ofertas"><Suspense fallback={<RouteFallback />}><MisOfertasPage /></Suspense></ModuleGuard>} />
                   <Route path="/ofertas-traslados" element={<ModuleGuard moduleKey="ofertas-traslados"><Suspense fallback={<RouteFallback />}><OfertasTrasladosPage /></Suspense></ModuleGuard>} />
                   <Route path="/oportunidades/material/:material" element={<ModuleGuard moduleKey="oportunidades"><Suspense fallback={<RouteFallback />}><Material360Page /></Suspense></ModuleGuard>} />
                   <Route path="/oportunidades/clientes" element={<ModuleGuard moduleKey="oportunidades"><Suspense fallback={<RouteFallback />}><ClientesPage /></Suspense></ModuleGuard>} />
                   <Route path="/oportunidades/ofertas-cliente" element={<ModuleGuard moduleKey="oportunidades"><Suspense fallback={<RouteFallback />}><OfertasClientePage /></Suspense></ModuleGuard>} />
                   <Route path="/solicitudes" element={<ModuleGuard moduleKey="solicitudes"><Suspense fallback={<RouteFallback />}><SolicitudesPage /></Suspense></ModuleGuard>} />
                   <Route path="/comodato-libros" element={<ModuleGuard moduleKey="comodato-libros"><Suspense fallback={<RouteFallback />}><ComodatoLibrosPage /></Suspense></ModuleGuard>} />
-                  <Route path="/comodato" element={<ModuleGuard moduleKey="comodato"><Suspense fallback={<RouteFallback />}><ComodatoPage /></Suspense></ModuleGuard>} />
                   {!SOLO_LIBROS && <Route path="/historial" element={<ModuleGuard moduleKey="historial"><Suspense fallback={<RouteFallback />}><HistoryPage /></Suspense></ModuleGuard>} />}
                   <Route path="/registros" element={<ModuleGuard moduleKey="registros"><Suspense fallback={<RouteFallback />}><LogsPage /></Suspense></ModuleGuard>} />
                   <Route path="/ajustes" element={<ModuleGuard moduleKey="ajustes"><Suspense fallback={<RouteFallback />}><SettingsPage /></Suspense></ModuleGuard>} />
@@ -136,6 +142,7 @@ function App() {
                 </Route>
               </Routes>
               <PanelHost />
+              <ParecidosDialog />
               <TilesOcultosControl />
               <GlobalCopyMenu />
             </AnalyticsProvider>

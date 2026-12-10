@@ -60,8 +60,9 @@ export function UploadPage() {
       return;
     }
     try {
-      const r = await syncFacturacion({ forzar });
+      const r = await syncFacturacion({ forzar, fresco: true });
       toast.success('Facturación actualizada', `${r.libros} libro(s) en la carpeta.`);
+      if (r.descartes.length > 0) toast.warning('Renglones de facturación sin leer', r.descartes.join(' · '));
     } catch {
       // useFacturacionStore ya trae el mensaje de error para el aviso de la tarjeta.
     }
@@ -156,7 +157,7 @@ export function UploadPage() {
                     <FileSpreadsheet className="size-4 shrink-0 text-text-faint" />
                     <div className="min-w-0">
                       <div className="font-medium text-text">{f.etiqueta}</div>
-                      <div className="truncate text-text-muted" title={info ? `${info.nombre} · modificado ${formatDateTime(info.modificado)}` : 'Aún no descargado'}>
+                      <div className="truncate text-text-muted" title={info ? `${info.nombre} · modificado ${formatDateTime(info.modificado.split("|")[0])}` : 'Aún no descargado'}>
                         {info ? `${formatNumber(info.filas)} filas · actualizado ${formatDateTime(info.leidoEn)}` : 'Sin descargar'}
                       </div>
                     </div>
@@ -231,7 +232,7 @@ export function UploadPage() {
                 <div className="mt-1">{facLeidoEn ? `Última descarga: ${formatDateTime(facLeidoEn)}` : 'Copia local (aún no se ha revisado Drive en esta sesión)'}</div>
                 <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3">
                   {facLibros.map((l) => (
-                    <div key={l.nombre} className="flex justify-between gap-2" title={`${l.nombre} · modificado ${formatDateTime(l.modificado)}`}>
+                    <div key={l.nombre} className="flex justify-between gap-2" title={`${l.nombre} · modificado ${formatDateTime(l.modificado.split("|")[0])}`}>
                       <span className="truncate">{l.nombre}</span>
                       <span className="font-mono">{formatNumber(l.filas)}</span>
                     </div>

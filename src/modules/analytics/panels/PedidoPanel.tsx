@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 
 import { StatePill, Chip } from '../ui';
+import { abreviarCondiciones } from '@/core/abreviarCondiciones';
 
 import { InventarioPrincipalSection } from './SugDetallePanel';
 
@@ -65,7 +66,7 @@ import { centroPasaFiltro, useCentrosFiltroStore } from '@/store/centrosFiltroSt
 
 import { promedioConsumo } from '@/core/consumoDesdeRF';
 
-import { preciosPorCondicion } from '@/core/enrich';
+import { precioDeFilaOferta } from '../filasOfertables';
 
 import { useClipboard } from '@/hooks/useClipboard';
 
@@ -417,9 +418,7 @@ export function PedidoPanel({
 
         const cad = f.fechaCaducidad ? formatFechaCaducidad(f.fechaCaducidad) : '—';
 
-        const precios = preciosPorCondicion(f.materialSugerido, a.invConsolidadoCatalog, a.invCondicion, a.preciosAutorizados, true);
-
-        const precio = precios[0]?.precio || 0;
+        const precio = precioDeFilaOferta(a, f);
 
         // Un sustituto (otro código que el del pedido) lleva delante la instrucción de qué código cambiar por cuál.
         if (esSustituto(it.bo.materialBase, f.materialSugerido)) lineas.push(textoCambioCodigo(it.bo.materialBase, f.materialSugerido));
@@ -462,7 +461,7 @@ export function PedidoPanel({
           lote: f.lote,
           caducidad: f.fechaCaducidad ? formatFechaCaducidad(f.fechaCaducidad) : '',
           disponible: f.disponible,
-          precio: preciosPorCondicion(f.materialSugerido, a.invConsolidadoCatalog, a.invCondicion, a.preciosAutorizados, true)[0]?.precio || 0,
+          precio: precioDeFilaOferta(a, f),
           fuente: f.fuente,
         })),
       })),
@@ -816,7 +815,7 @@ export function PedidoPanel({
 
                   </span>
 
-                  {revisionMat && <span title={`Material en la pestaña Revision: ${revisionMat}`}><StatePill label={revisionMat} cls="amb" /></span>}
+                  {revisionMat && <span title={`Material en la pestaña Revision: ${revisionMat}`}><StatePill label={abreviarCondiciones(revisionMat)} cls="amb" /></span>}
 
                 </span>
 

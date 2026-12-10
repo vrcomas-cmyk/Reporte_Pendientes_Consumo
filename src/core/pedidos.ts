@@ -1,3 +1,4 @@
+import { esAlmacenCc, reglaCc } from './reglaCortaCaducidad';
 // ---------------------------------------------------------------------------
 // pedidos.ts · Módulo "Seg. de pedidos": relación por material entre los libros
 // Disponibilidad, Seg pedidos e Inv_Condicion (Google Sheets), con los cálculos
@@ -11,8 +12,9 @@
 //   · Revision/Revision2 → el Material de la fila de arriba se hereda (celdas combinadas)
 //   · Bloqueo → Crédito / Detenido (motor_optimizado.py)
 // ---------------------------------------------------------------------------
-import { libreReal, ALMACEN_CORTA_CADUCIDAD, vigenciaCorta } from './inventoryRules';
+import { libreReal, vigenciaCorta } from './inventoryRules';
 import type { Sugerencia } from './types';
+import { claveCodigo } from '@/lib/text';
 
 export type LibroClave = 'disponibilidad' | 'pedidos' | 'condicion' | 'comodato';
 
@@ -91,7 +93,7 @@ export function quitarDuplicadosPorColumnas(columnas: string[], rows: string[][]
 
 /** Llave de material comparable entre libros: sin espacios ni sufijo ".0" (normalizar_ids). */
 export function claveMaterial(valor: unknown): string {
-  return String(valor ?? '').trim().replace(/\.0+$/, '');
+  return claveCodigo(valor);
 }
 
 /** Número de un valor mostrado en Sheets ("1,234.500", "$ 12.45"); 0 si no es número. */
@@ -306,7 +308,7 @@ export function vistaCortaCaducidad(h: HojaIndexada, filas: string[][], hoy: Dat
   for (const f of filas) {
     const fecha = parsearFechaSheet(f[iFecha], orden);
     const porVigencia = vigenciaCorta(fecha, hoy);
-    const porAlmacen = claveMaterial(f[iAlmacen]) === ALMACEN_CORTA_CADUCIDAD;
+    const porAlmacen = esAlmacenCc(claveMaterial(f[iAlmacen]));
     if (!porVigencia && !porAlmacen) {
       descartadas++;
       continue;
@@ -322,7 +324,7 @@ export function vistaCortaCaducidad(h: HojaIndexada, filas: string[][], hoy: Dat
   return {
     columnas: ['Centro', 'Almacén', 'Lote', 'Fecha de caducidad', 'Meses vigencia lote', 'Libre utilización', 'Bloqueado', 'Motivo'],
     filas: aceptadas.map((a) => a.celdas),
-    nota: descartadas > 0 ? `${descartadas} fila(s) no se muestran: vigencia de 365 días o más y fuera del almacén ${ALMACEN_CORTA_CADUCIDAD}.` : undefined,
+    nota: descartadas > 0 ? `${descartadas} fila(s) no se muestran: vigencia de ${reglaCc().meses} meses o más y fuera de los almacenes ${reglaCc().almacenes.join(', ') || '(ninguno)'}.` : undefined,
   };
 }
 

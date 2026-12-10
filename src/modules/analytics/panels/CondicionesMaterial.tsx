@@ -49,7 +49,7 @@ export function CondicionesMaterialSection({ a, material, push }: { a: Analytics
                 <TableCell><StatePill label={f.condicion} cls={CLS[f.condicion] ?? 'gris'} /></TableCell>
                 <TableCell>{f.centro ? `${f.centro}${f.almacen ? ` / ${f.almacen}` : ''}` : '—'}</TableCell>
                 <TableCell>{f.lote ? <Chip title="Ver el detalle del lote" onClick={() => push({ type: 'lote', material, lote: f.lote })}>{f.lote}</Chip> : '—'}</TableCell>
-                <TableCell>{f.caducidad ? formatFechaCaducidad(f.caducidad) : '—'}{vg && <div className="text-[11px]"><StatePill label={vg.txt} cls={vg.cls} /></div>}</TableCell>
+                <TableCell>{formatFechaCaducidad(f.caducidad)}{vg && <div className="text-[11px]"><StatePill label={vg.txt} cls={vg.cls} /></div>}</TableCell>
                 <TableCell className="text-right">{formatNumber(f.cantidad)}</TableCell>
                 <TableCell className="text-right font-mono">{f.precio ? formatCurrency(f.precio) : <span className="text-text-faint" title="Sin precio autorizado para esta condición">-</span>}</TableCell>
                 <TableCell>

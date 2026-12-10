@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { INTERVALO_CATALOGO_MS } from '@/lib/frenosSync';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { importarVista, prefijoDeRuta, PARAM_VISTA } from '@/lib/vistaUrl';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
-import { Topbar } from './Topbar';
+import { Topbar, BannerVistaComo } from './Topbar';
 import { ErrorBoundary } from './ErrorBoundary';
 import { GlobalKeybindings } from '@/components/navigation/GlobalKeybindings';
 import { CalculatorWidget } from '@/components/widgets/CalculatorWidget';
@@ -11,7 +13,6 @@ import { useUiStore } from '@/store/uiStore';
 import { useDataStore } from '@/store/dataStore';
 import { getCachedCatalog, checkForCatalogUpdate } from '@/services/catalogService';
 import { usePreciosStore } from '@/store/preciosStore';
-import { getCachedIncremento } from '@/services/incrementoService';
 import { restaurarPedidos } from '@/services/pedidosService';
 import { restaurarFacturacion } from '@/services/facturacionLibrosService';
 import { getLatestAnalysis } from '@/services/reportService';
@@ -26,9 +27,27 @@ export function AppShell() {
   const setCatalog = useDataStore((s) => s.setCatalog);
   const setSettings = useDataStore((s) => s.setSettings);
   const setActiveAnalysis = useDataStore((s) => s.setActiveAnalysis);
-  const setIncremento = useDataStore((s) => s.setIncremento);
   const setBootstrapped = useDataStore((s) => s.setBootstrapped);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const navigate = useNavigate();
+  // Enlace con filtros (`?vista=`): se aplica en el primer render, antes de que la página lea sus filtros guardados.
+  const [vistaCompartida] = useState(() => {
+    const valor = new URLSearchParams(window.location.search).get(PARAM_VISTA);
+    if (!valor) return null;
+    const prefijo = prefijoDeRuta(location.pathname);
+    return prefijo !== null && importarVista(prefijo, valor);
+  });
+  useEffect(() => {
+    if (vistaCompartida === null) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(PARAM_VISTA)) return;
+    params.delete(PARAM_VISTA);
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+    if (vistaCompartida) toast.info('Vista compartida aplicada', 'Los filtros de esta página se reemplazaron por los del enlace.');
+    else toast.error('El enlace no es válido', 'No se cambiaron tus filtros.');
+    // Solo al abrir la app.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Remember the last "real" view so returning from Carga bounces back to
   // where the user was, instead of always landing on el Dashboard.
@@ -54,7 +73,7 @@ export function AppShell() {
     let cancelled = false;
 
     async function bootstrap() {
-      const [cached, analysis, cfg, incremento] = await Promise.all([
+      const [cached, analysis, cfg] = await Promise.all([
         getCachedCatalog().catch((e) => {
           logError('catalog-get-failed', e instanceof Error ? e.message : String(e));
           return null;
@@ -68,10 +87,6 @@ export function AppShell() {
           logWarn('settings-load-failed', e instanceof Error ? e.message : String(e));
           return null;
         }),
-        getCachedIncremento().catch((e) => {
-          logWarn('incremento-get-failed', e instanceof Error ? e.message : String(e));
-          return null;
-        }),
         // Seg. de pedidos: solo restaura la caché local (no pide red; el sync lo dispara el módulo).
         restaurarPedidos(),
       ]);
@@ -80,7 +95,6 @@ export function AppShell() {
       setCatalog(cached);
       if (analysis) setActiveAnalysis(analysis);
       if (cfg) setSettings(cfg);
-      if (incremento) setIncremento(incremento);
       setBootstrapped(true);
       // Facturación (libros de Drive): solo restaura la caché local, DESPUÉS de pintar la app (no frena el arranque); el sync lo dispara el módulo o Carga.
       void restaurarFacturacion();
@@ -125,7 +139,7 @@ export function AppShell() {
       const first = window.setTimeout(check, 0);
       const interval = window.setInterval(() => {
         if (document.visibilityState === 'visible') check();
-      }, 10 * 60_000);
+      }, INTERVALO_CATALOGO_MS);
       const onVisible = () => {
         if (document.visibilityState === 'visible') check();
       };
@@ -144,12 +158,13 @@ export function AppShell() {
       cancelled = true;
       cleanupCatalog?.();
     };
-  }, [setCatalog, setSettings, setActiveAnalysis, setIncremento, setBootstrapped]);
+  }, [setCatalog, setSettings, setActiveAnalysis, setBootstrapped]);
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-bg text-text">
       <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
+        <BannerVistaComo />
         <Topbar path={location.pathname} onOpenMobileNav={() => setMobileNavOpen(true)} />
         <main className="min-h-0 flex-1 overflow-auto">
           {/* Navegar por el menú es lo más frecuente de la app: sin animación de salida ni espera (antes `mode="wait"` retrasaba cada cambio de página); solo una entrada breve. */}

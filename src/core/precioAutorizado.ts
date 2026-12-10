@@ -61,13 +61,14 @@ export function crearPreciosAutorizados(entradas: readonly PrecioAutorizadoEntra
 // ---------------------------------------------------------------------------
 // Condición REAL de un lote: un lote de PNC con 12 meses o menos de caducidad es también «Corta caducidad» (en Precios: «CC + PNC»).
 // ---------------------------------------------------------------------------
-import { inicioDeDia, sumarMeses } from './pedidos';
-import { MESES_MAX_CORTA_CADUCIDAD } from './inventoryRules';
+import { pidePrecio } from './reglaCortaCaducidad';
 
 /** Fecha de una celda de caducidad: `aaaa-mm-dd` o `d/m/aaaa`. null si no es una fecha. */
 export function fechaDeCaducidad(texto: string | Date | null | undefined): Date | null {
   if (texto instanceof Date) return Number.isNaN(texto.getTime()) ? null : texto;
-  const t = (texto ?? '').trim();
+  // Algunas fuentes traen un número u otro tipo en la celda: no es una fecha legible, no debe romper nada.
+  if (typeof texto !== 'string') return null;
+  const t = texto.trim();
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
   if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
   const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
@@ -79,5 +80,5 @@ export function condicionDeLote(fuente: string, caducidad: string | Date | null 
   const { cc, pnc } = condicionesDeTexto(fuente);
   if (cc || !pnc) return fuente;
   const f = fechaDeCaducidad(caducidad);
-  return f && f.getTime() <= sumarMeses(inicioDeDia(hoy), MESES_MAX_CORTA_CADUCIDAD).getTime() ? `${fuente}/Corta caducidad` : fuente;
+  return f && pidePrecio({ material: '', fecha: f }, hoy) ? `${fuente}/Corta caducidad` : fuente;
 }

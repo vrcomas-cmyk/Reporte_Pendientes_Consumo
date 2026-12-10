@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronDown, Download, SlidersHorizontal } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ChevronDown, CircleHelp, Download, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
@@ -13,12 +14,35 @@ import { cn, formatCurrency, formatDelta } from '@/lib/utils';
 // Así las 4 vistas comparten estructura, espaciado, orden de filtros y altura de tabla.
 // ---------------------------------------------------------------------------
 
-/** Alto único de la tabla principal de los reportes: llena la ventana (mínimo 30 rem) para no quedar corta en pantallas grandes. */
-export const ALTURA_TABLA = 'h-[max(30rem,calc(100dvh-10rem))]';
+/** Alto único de la tabla principal de los reportes: lo que queda de la ventana bajo la barra de filtros (`--alto-tabla`, que mide `FilterBar`),
+ * para que al bajar la página los encabezados no queden tapados por la barra fija. */
+export const ALTURA_TABLA = 'h-[var(--alto-tabla,max(20rem,calc(100dvh-13rem)))]';
+
+/** Alto mínimo útil de la tabla en ventanas muy bajas. */
+const ALTO_MINIMO_TABLA = 240;
+
+/** Publica en la raíz del reporte el alto disponible bajo la barra fija; se recalcula si la barra crece (chips, «Más filtros») o cambia la ventana. */
+function useAltoTabla(barra: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const el = barra.current;
+    const pagina = el?.closest<HTMLElement>('[data-reporte]');
+    if (!el || !pagina || typeof ResizeObserver === 'undefined') return;
+    const medir = () => {
+      const css = getComputedStyle(pagina);
+      const libre = pagina.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - el.offsetHeight - (parseFloat(css.rowGap) || 0);
+      pagina.style.setProperty('--alto-tabla', `${Math.max(ALTO_MINIMO_TABLA, Math.floor(libre))}px`);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    ro.observe(pagina);
+    return () => { ro.disconnect(); pagina.style.removeProperty('--alto-tabla'); };
+  }, [barra]);
+}
 
 /** Raíz de un reporte: columna con scroll, mismo padding y separación en todas las vistas. */
 export function ReportPage({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex h-full flex-col gap-3 overflow-y-auto p-3 sm:p-5', className)}>{children}</div>;
+  return <div data-reporte className={cn('flex h-full flex-col gap-3 overflow-y-auto p-3 sm:p-5', className)}>{children}</div>;
 }
 
 /** Encabezado estándar: título, subtítulo/contador y acciones (Columnas, Vistas, Exportar…) a la derecha. */
@@ -60,23 +84,42 @@ export function FiltrosFijos({ children }: { children: ReactNode }) {
   return <div className="sticky top-0 z-20 -mx-3 -mt-1 flex shrink-0 flex-col gap-1.5 border-b border-border bg-bg px-3 py-1.5 text-[13px] shadow-sm sm:-mx-5 sm:px-5">{children}</div>;
 }
 
-/** Barra de filtros estándar. Orden fijo: búsqueda → filtros de la vista (children) → Limpiar → Zoom a la derecha;
- * debajo, la fila de chips activos (códigos pegados…) y la barra de filtros por columna. */
-export function FilterBar({ search, children, onClear, zoom, chips, columnFilters }: {
+/** Barra de filtros estándar, con zonas fijas para que cada cosa esté siempre en el mismo lugar:
+ *   arriba  → [Ver: vista] búsqueda · filtros principales · Más filtros ……… Columnas · Vistas · Opciones · Cómo usar
+ *   abajo   → Filtrar por columna · chips activos · Limpiar filtros */
+export function FilterBar({ vista, search, children, onClear, zoom, chips, columnFilters, mas, masActivos = 0, tools, opciones, ayuda }: {
+  /** Cambia QUÉ se ve (por material / por lote, agrupado…): va primero. */
+  vista?: ReactNode;
   search?: ReactNode;
+  /** Filtros ESENCIALES de la vista (siempre a la vista): grupo de cliente, periodo… */
   children?: ReactNode;
+  /** Filtros secundarios: van en el panel «Más filtros» (con el número de activos) para no saturar la barra. */
+  mas?: ReactNode;
+  /** Cuántos de los filtros de `mas` están activos (se muestra en el botón y lo resalta). */
+  masActivos?: number;
   onClear?: () => void;
   zoom?: ReactNode;
   chips?: ReactNode;
   columnFilters?: ReactNode;
+  /** Controles de la tabla: Columnas, Vistas guardadas. */
+  tools?: ReactNode;
+  /** Ajustes de presentación (casillas, alcance…): van en «Opciones», junto al tamaño de letra. */
+  opciones?: ReactNode;
+  /** Pasos y símbolos propios de la pantalla: van en «Cómo usar». */
+  ayuda?: ReactNode;
 }) {
   // En móvil los filtros ocupaban media pantalla pegados arriba: se pliegan detrás de un botón «Filtros» (la búsqueda queda a la vista).
-  // En escritorio (sm+) el contenedor es `contents`: el orden y el aspecto son exactamente los de antes.
   const [abierto, setAbierto] = useState(false);
-  const hayFiltros = !!children || !!columnFilters;
+  const [masAbierto, setMasAbierto] = useState(false);
+  const hayFiltros = !!children || !!columnFilters || !!mas;
+  const filaFiltros = !!columnFilters || !!chips;
+  const limpiar = onClear && <ClearFiltersButton onClear={onClear} />;
+  const barraRef = useRef<HTMLDivElement>(null);
+  useAltoTabla(barraRef);
   return (
-    <div className="sticky top-0 z-20 -mx-3 -mt-1 flex shrink-0 flex-col gap-1.5 border-b border-border bg-bg px-3 py-1.5 text-[13px] shadow-sm sm:-mx-5 sm:px-5">
+    <div ref={barraRef} className="sticky top-0 z-20 -mx-3 -mt-1 flex shrink-0 flex-col gap-1.5 border-b border-border bg-bg px-3 py-1.5 text-[13px] shadow-sm sm:-mx-5 sm:px-5">
       <div className="flex flex-wrap items-center gap-1.5">
+        {vista && <div className="mr-1.5 flex items-center gap-1.5"><span className="text-xs text-text-muted">Ver</span>{vista}</div>}
         {search}
         {hayFiltros && (
           <Button variant="outline" size="sm" className="sm:hidden" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
@@ -84,14 +127,73 @@ export function FilterBar({ search, children, onClear, zoom, chips, columnFilter
           </Button>
         )}
         <div className={cn('items-center gap-1.5 sm:contents', abierto ? 'flex basis-full flex-wrap' : 'hidden sm:contents')}>{children}</div>
-        {onClear && <ClearFiltersButton onClear={onClear} />}
-        {zoom && <div className="ml-auto hidden sm:block">{zoom}</div>}
+        {mas && (
+          <Button
+            variant={masActivos > 0 ? 'default' : 'outline'} size="sm" aria-expanded={masAbierto}
+            className={cn(!abierto && 'hidden sm:inline-flex')}
+            onClick={() => setMasAbierto((v) => !v)}
+            title={masActivos > 0 ? `${masActivos} filtro(s) adicionales activos` : 'Más filtros'}
+          >
+            <SlidersHorizontal className="size-3.5" />Más filtros{masActivos > 0 ? ` (${masActivos})` : ''}
+            <ChevronDown className={cn('size-3.5 transition-transform', masAbierto && 'rotate-180')} aria-hidden />
+          </Button>
+        )}
+        {!filaFiltros && limpiar}
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {tools}
+          {(opciones || zoom) && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" title="Cómo se muestra la tabla"><Settings2 className="size-3.5" />Opciones</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex w-72 flex-col items-start gap-2.5 text-[13px]">
+                {opciones}
+                {zoom && <div className="flex items-center gap-2"><span className="text-xs text-text-muted">Tamaño de la tabla</span>{zoom}</div>}
+              </PopoverContent>
+            </Popover>
+          )}
+          {ayuda && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="sm"><CircleHelp className="size-3.5" />Cómo usar</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex max-h-[70vh] w-96 max-w-[92vw] flex-col gap-2 overflow-auto text-[13px]">{ayuda}</PopoverContent>
+            </Popover>
+          )}
+        </div>
       </div>
-      {chips && <div className="-mt-1 flex flex-wrap items-center gap-1.5">{chips}</div>}
-      {columnFilters && <div className={cn('flex-wrap items-center gap-1.5', abierto ? 'flex' : 'hidden sm:flex')}>{columnFilters}</div>}
+      {mas && masAbierto && <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-bg-elevated px-2 py-1.5">{mas}</div>}
+      {filaFiltros && (
+        <div className={cn('flex-wrap items-center gap-1.5', abierto ? 'flex' : 'hidden sm:flex')}>
+          {columnFilters}
+          {chips}
+          {limpiar}
+        </div>
+      )}
     </div>
   );
 }
+
+/** Contenido de «Cómo usar»: cada renglón dice qué se quiere hacer y cómo. */
+export function PasosAyuda({ pasos, children }: { pasos: readonly (readonly [string, ReactNode])[]; children?: ReactNode }) {
+  return (
+    <>
+      <dl className="flex flex-col gap-2">
+        {pasos.map(([que, como]) => (
+          <div key={que}><dt className="font-medium">{que}</dt><dd className="text-text-muted">{como}</dd></div>
+        ))}
+      </dl>
+      {children && <div className="flex flex-col gap-1 border-t border-border pt-2">{children}</div>}
+    </>
+  );
+}
+
+/** Pasos comunes a las tablas de reporte. */
+export const PASOS_TABLA: readonly (readonly [string, ReactNode])[] = [
+  ['Filtrar', 'Escribe en la búsqueda, usa los filtros de arriba o «Más filtros». Con «Filtrar por columna» eliges cualquier columna y sus valores. «Limpiar filtros» regresa todo.'],
+  ['Ordenar', 'Clic en el encabezado de una columna.'],
+  ['Acciones de un renglón', 'Clic derecho: ver detalle, buscar parecidos, copiar y, donde aplica, solicitar.'],
+];
 
 /** Lista desplegable de filtro con el mismo estilo/tamaño que el resto (reemplaza los `<select>` sueltos). La primera opción ("X (todos)") limpia. */
 export function FilterSelect<T extends string>({ value, onChange, todos, options, title, className }: {

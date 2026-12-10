@@ -27,7 +27,7 @@ const MESES_ABR = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep'
  * the display format expected for fechas de caducidad. Parses the ISO string
  * directly (no `Date` object) so it can't shift a day due to timezone offset. */
 export function formatFechaCaducidad(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return 'NA';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) {
     // Self-heals records saved (catalog or analysis, in IndexedDB) before

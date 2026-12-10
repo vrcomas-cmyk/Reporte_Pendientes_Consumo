@@ -43,6 +43,8 @@ export interface EffectivePermissions {
   isAdmin: boolean;
   roleId: string | null;
   roleName: string | null;
+  /** Rol que puede autorizar/rechazar precios sin ser administrador (migración 0034). */
+  autorizaPrecios?: boolean;
   /** null = unrestricted (every module allowed) — admins, or a user with no
    * role assigned. Otherwise: exactly the modules explicitly granted. */
   allowedModules: Set<string> | null;
@@ -87,6 +89,7 @@ export interface PermisosSerializados {
   isAdmin: boolean;
   roleId: string | null;
   roleName: string | null;
+  autorizaPrecios?: boolean;
   allowedModules: string[] | null;
   hiddenColumns: [string, string[]][];
   hiddenDetails: [string, string[]][];
@@ -100,7 +103,7 @@ const dePares = (p: unknown): Map<string, Set<string>> =>
 
 export function serializarPermisos(p: EffectivePermissions): PermisosSerializados {
   return {
-    isAdmin: p.isAdmin, roleId: p.roleId, roleName: p.roleName,
+    isAdmin: p.isAdmin, roleId: p.roleId, roleName: p.roleName, ...(p.autorizaPrecios ? { autorizaPrecios: true } : {}),
     allowedModules: p.allowedModules ? [...p.allowedModules] : null,
     hiddenColumns: aPares(p.hiddenColumns), hiddenDetails: aPares(p.hiddenDetails), datos: p.datos,
   };
@@ -117,6 +120,7 @@ export function deserializarPermisos(raw: unknown): EffectivePermissions | null 
     isAdmin: o.isAdmin,
     roleId: typeof o.roleId === 'string' ? o.roleId : null,
     roleName: typeof o.roleName === 'string' ? o.roleName : null,
+    ...((raw as { autorizaPrecios?: unknown }).autorizaPrecios === true ? { autorizaPrecios: true } : {}),
     allowedModules: o.allowedModules ? new Set(o.allowedModules.map(String)) : null,
     hiddenColumns: dePares(o.hiddenColumns),
     hiddenDetails: dePares(o.hiddenDetails),

@@ -1,3 +1,4 @@
+import { reglaCc } from '@/core/reglaCortaCaducidad';
 import type { WorkerRequest, WorkerResponse, TabRows } from '@/workers/analysisWorker';
 import type { CatalogSnapshot, AnalysisResult, AppSettings, DetectedSheet, ProcessingProgress, SheetRole } from '@/core/types';
 
@@ -88,7 +89,7 @@ function runJob<TResult>(
   // Only the xlsx-buffer requests have a `.buffer` to transfer; the
   // Sheets-sync request is plain JSON and has none.
   const transfer = 'buffer' in req ? [req.buffer] : [];
-  w.postMessage(req, transfer);
+  w.postMessage({ ...req, reglaCc: reglaCc() }, transfer);
 
   const cancel = () => {
     w.postMessage({ id: req.id, type: 'cancel' });

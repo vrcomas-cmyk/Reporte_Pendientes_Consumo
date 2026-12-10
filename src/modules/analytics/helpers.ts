@@ -53,7 +53,6 @@ export function consumoEnrich(enrich: EnrichIndex) {
     grupoCli: (r: ConsumoRow) => enrich.grupoCliente(gpoCte(r)) || gpoCte(r),
     sector: (r: ConsumoRow) => enrich.matSector(r.material),
     grupoArt: (r: ConsumoRow) => enrich.matGrupo(r.material),
-    precioOferta: (r: ConsumoRow) => enrich.matPrecioOferta(r.material),
     ultFacDest: (r: ConsumoRow) => r.ultFacturacionDestinatario ?? '',
   };
 }

@@ -6,7 +6,7 @@ import { crearDbAislada, loadRowsAsTable, runScript, arrowRowsToPlain } from './
 import { clientesDelLibro, hojaAFilas, resumenFacAFilasFacturacion, type HojaTabular } from '@/core/comodatoLibros';
 import type { Material, Ejecutivo, ResumenFacRow } from '@/core/types';
 import type { AsyncDuckDBConnection } from '@duckdb/duckdb-wasm';
-import type { ComodatoResult, SeguimientoRow } from './comodatoService';
+import type { ComodatoResult, SeguimientoRow } from '@/core/comodatoTipos';
 import sqlComodatoLibros from '@/core/sql/SQL_Comodato_Libros.sql?raw';
 
 /** Hoy en aaaa-mm-dd (hora local): el script lo recibe como literal porque este DuckDB-wasm no resuelve CURRENT_DATE en operaciones de fecha. */

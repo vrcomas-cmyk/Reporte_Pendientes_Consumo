@@ -166,7 +166,7 @@ export function Tendencia3Card() {
   const prev = useMemo(() => sumPeriods(serie, cmp.b, alcance), [serie, cmp.b, alcance]);
   if (!t3) return null;
   return (
-    <Seccion titulo={cmp.modo === 'auto' ? '📊 Tendencia — últimos 3 meses completos vs 3 anteriores' : '📊 Tendencia — periodo A vs periodo B'}>
+    <Seccion titulo={cmp.modo === 'auto' ? 'Tendencia — últimos 3 meses completos vs 3 anteriores' : 'Tendencia — periodo A vs periodo B'}>
       <div className="mb-3 flex flex-col gap-2">
         {cmp.control}
         <AlcanceFiltros conFiltros={conFiltros} onChange={setConFiltros} />
@@ -190,7 +190,7 @@ export function ComparativoCard() {
   const prev = useMemo(() => sumPeriods(serie, cmp.b, alcance), [serie, cmp.b, alcance]);
   return (
     <Seccion
-      titulo={cmp.modo === 'auto' ? '📅 Comparativo interanual — mismo periodo, año anterior' : '📅 Comparativo — periodo A vs periodo B'}
+      titulo={cmp.modo === 'auto' ? 'Comparativo interanual — mismo periodo, año anterior' : 'Comparativo — periodo A vs periodo B'}
       derecha={cmp.modo === 'auto' ? (
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl<'mes' | 'trimestre'> ariaLabel="Periodo" value={kind} onChange={(k) => { setKind(k); setOffset(0); }} options={[{ value: 'mes', label: 'Mensual' }, { value: 'trimestre', label: 'Trimestral' }]} />

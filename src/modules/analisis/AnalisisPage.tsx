@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
+import { GrupoClienteFilter } from '@/components/filters/GrupoClienteFilter';
 import { AlertOctagon, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
-import { ReportPage, PageHeader, ExportButton, FilterBar, SegmentedControl, CollapsibleCard } from '@/components/layout/report';
+import { ReportPage, PageHeader, ExportButton, FilterBar, SegmentedControl, CollapsibleCard, PasosAyuda } from '@/components/layout/report';
 import { useFacturacionLibros } from '@/modules/analytics/useFacturacionLibros';
 import { Card } from '@/components/ui/card';
 import { MultiSelect } from '@/components/ui/multi-select';
@@ -128,7 +129,7 @@ export function AnalisisPage() {
   const etiquetaCliente = useCallback((c: string) => { const r = a.rf?.solicRazon.get(c); return r ? `${r} (${c})` : c; }, [a.rf]);
 
   // Grupo cliente: por defecto todos MENOS los grupos que Administración → Filtros excluya (18 = GOBIERNO) cada vez que se entra al módulo.
-  const [grupoClientes, setGrupoClientes, reiniciarGrupos, grupoResumen] = useGruposPorDefecto(opciones.grupoCliente);
+  const [grupoClientes, setGrupoClientes, reiniciarGrupos] = useGruposPorDefecto(opciones.grupoCliente);
 
   // Último mes cerrado: de aquí salen los atajos de periodo.
   const r0 = useMemo(() => (a.rf ? mesCorteDefault(a.rf) : 0), [a.rf]);
@@ -190,8 +191,9 @@ export function AnalisisPage() {
       etiqueta: (c) => etiquetas[c] ?? c,
     });
   }, [presupuestoDet, ejecutivos, grupoClientes, opciones.grupoCliente.length, gerenciasVentas, gerentesVentas, canalesVentas, oficinasVentas, sectores, gruposArticulo, clientes, materiales, gerente, resolverPto, a.enrich]);
-  const ptoMapa = useMemo(() => ptoPorMes(ptoFiltro.filas, -Infinity, Infinity), [ptoFiltro]);
-  const hayPto = ptoFiltro.filas.length > 0;
+  // Con filtro de cliente o material no se muestra presupuesto (la fuente no tiene ese detalle).
+  const ptoMapa = useMemo(() => ptoPorMes(ptoFiltro.ignorados.length ? [] : ptoFiltro.filas, -Infinity, Infinity), [ptoFiltro]);
+  const hayPto = ptoFiltro.ignorados.length === 0 && ptoFiltro.filas.length > 0;
   const sumaPto = useCallback((lo: number, hi: number) => { let t = 0; ptoMapa.forEach((m, k) => { if (k >= lo && k <= hi) t += m; }); return t; }, [ptoMapa]);
 
   // ---- Gráfica: con un periodo elegido muestra al menos 12 meses hasta su fin (para tener contexto) y solo el presupuesto de esos meses. ----
@@ -374,7 +376,24 @@ export function AnalisisPage() {
         )}
       />
 
-      <FilterBar onClear={clearFilters}>
+      <FilterBar
+        ayuda={<PasosAyuda pasos={[['Elegir el periodo', 'Usa los botones rápidos o el selector de meses, y decide contra qué comparar.'], ['Filtrar', 'Grupo de cliente arriba; en «Más filtros» están ejecutivo, canal, sector, material y cliente. «Limpiar filtros» regresa todo.']]} />}
+        onClear={clearFilters}
+        masActivos={[ejecutivos, gerenciasVentas, gerentesVentas, canalesVentas, oficinasVentas, sectores, gruposArticulo, materiales, clientes].filter((x) => x.length > 0).length + (gerente ? 1 : 0)}
+        mas={<>
+          <MultiSelect label="Ejecutivo" options={opciones.ejecutivo} selected={ejecutivos} onChange={setEjecutivos} />
+          <MultiSelect label="Gerencia de ventas" options={opciones.gerencia} selected={gerenciasVentas} onChange={setGerenciasVentas} />
+          <MultiSelect label="Gerente de ventas" options={opciones.gerenteV} selected={gerentesVentas} onChange={setGerentesVentas} />
+          <MultiSelect label="Canal" options={opciones.canal} selected={canalesVentas} onChange={setCanalesVentas} />
+          <MultiSelect label="Oficina" options={opciones.oficina} selected={oficinasVentas} onChange={setOficinasVentas} />
+          <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
+          <MultiSelect label="Sector" options={opciones.sector} selected={sectores} onChange={setSectores} />
+          <MultiSelect label="Grupo artículo" options={opciones.grupoArticulo} selected={gruposArticulo} onChange={setGruposArticulo} />
+          <MultiSelect label="Material" options={opciones.material} selected={materiales} onChange={setMateriales} optionLabel={etiquetaMaterial} />
+          <MultiSelect label="Cliente" options={opciones.cliente} selected={clientes} onChange={setClientes} optionLabel={etiquetaCliente} />
+        </>}
+      >
+        <GrupoClienteFilter opciones={opciones.grupoCliente} seleccion={grupoClientes} onChange={setGrupoClientes} />
         <SegmentedControl<PresetPeriodo | ''>
           ariaLabel="Periodo analizado"
           value={presetActivo}
@@ -391,17 +410,6 @@ export function AnalisisPage() {
             { value: 'anio', label: 'vs año anterior', title: 'Compara contra los mismos meses del año anterior (quita la estacionalidad).' },
           ]}
         />
-        <MultiSelect label="Ejecutivo" options={opciones.ejecutivo} selected={ejecutivos} onChange={setEjecutivos} />
-        <MultiSelect label="Grupo cliente" options={opciones.grupoCliente} selected={grupoClientes} onChange={setGrupoClientes} summary={grupoResumen} />
-        <MultiSelect label="Gerencia de ventas" options={opciones.gerencia} selected={gerenciasVentas} onChange={setGerenciasVentas} />
-        <MultiSelect label="Gerente de ventas" options={opciones.gerenteV} selected={gerentesVentas} onChange={setGerentesVentas} />
-        <MultiSelect label="Canal" options={opciones.canal} selected={canalesVentas} onChange={setCanalesVentas} />
-        <MultiSelect label="Oficina" options={opciones.oficina} selected={oficinasVentas} onChange={setOficinasVentas} />
-        <GerenteSelect enrich={a.enrich} value={gerente} onChange={setGerente} />
-        <MultiSelect label="Sector" options={opciones.sector} selected={sectores} onChange={setSectores} />
-        <MultiSelect label="Grupo artículo" options={opciones.grupoArticulo} selected={gruposArticulo} onChange={setGruposArticulo} />
-        <MultiSelect label="Material" options={opciones.material} selected={materiales} onChange={setMateriales} optionLabel={etiquetaMaterial} />
-        <MultiSelect label="Cliente" options={opciones.cliente} selected={clientes} onChange={setClientes} optionLabel={etiquetaCliente} />
       </FilterBar>
 
       {/* 1 · Dónde estamos: todo sale de las ventas YA filtradas (las cards cambian con cada filtro y con el periodo) */}
@@ -457,7 +465,7 @@ export function AnalisisPage() {
         <EvolChart serie={serieGrafica} presupuesto={hayPto ? ptoGrafica : undefined} cantidad={false} filtroPeriodo={false} height={220} />
         {explicito && <p className="mt-1 text-xs text-text-faint">Mostrando {kALbl(Math.max(ventanaGrafica[0], serieGrafica.length ? mesKey(serieGrafica[0].mes) : ventanaGrafica[0]))} – {kALbl(Math.min(ventanaGrafica[1], k.refK))} (al menos 12 meses hasta el fin del periodo, para dar contexto).</p>}
         {presupuestoDet.length === 0 && <p className="mt-1 text-xs text-text-faint">Sin presupuesto cargado: sincroniza facturación en modo forzado para verlo aquí.</p>}
-        {ptoFiltro.ignorados.length > 0 && <p className="mt-1 text-xs text-text-muted">El presupuesto no tiene {ptoFiltro.ignorados.join(' ni ')}: ese filtro acota las ventas pero no el presupuesto.</p>}
+        {ptoFiltro.ignorados.length > 0 && <p className="mt-1 text-xs text-text-muted">Presupuesto oculto: se fija por zona, grupo de cliente y grupo de artículo, no por {ptoFiltro.ignorados.join(' ni ')}. Quita ese filtro para verlo.</p>}
         <div className="mt-3"><ComparativaDual serie={A.serieTotal} /></div>
       </CollapsibleCard>
 

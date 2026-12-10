@@ -126,7 +126,7 @@ export function LoteCandidatosPanel({ panel, a, push }: { panel: Extract<Panel, 
   const ubic = useMemo(() => a.lotes.find((l) => mismoLote(l, ref)), [a.lotes, ref]);
   const desc = ubic?.textoBreve || a.enrich.matTexto(panel.material) || '';
   const loteLocal = modoDeCentro(panel.centro, modos) === 'local';
-  const precioLote = (ubic?.precioOferta || a.enrich.matPrecioOferta(panel.material) || 0);
+  const precioLote = ubic?.precioNormal ? 0 : (ubic?.precioOferta || a.preciosAutorizados.precio(panel.material, 'Corta caducidad') || 0);
 
   // Navegación entre lotes de la tabla (←/→).
   const lista = panel.lista;
@@ -247,7 +247,7 @@ export function LoteCandidatosPanel({ panel, a, push }: { panel: Extract<Panel, 
     material: l.material, desc: l.textoBreve, lote: l.lote, centro: l.centro, almacen: l.almacen,
     caducidad: l.fechaCaducidad || null, disponible: l.cantidadDisp, cantidad: cantidadSugerida(c, l.cantidadDisp),
     destinatario: c.destinatario, cliente: c.razon, ejecutivo: c.ejecutivo,
-    precioUltimo: c.precioUltimo, precioP50: c.precioP50, precioOferta: l.precioOferta || a.enrich.matPrecioOferta(l.material) || 0,
+    precioUltimo: c.precioUltimo, precioP50: c.precioP50, precioOferta: l.precioNormal ? 0 : l.precioOferta || a.preciosAutorizados.precio(l.material, 'Corta caducidad') || 0,
     viaSustituto: c.via && norm(l.material) === norm(panel.material) ? c.via.material : undefined,
   });
   const nSel = Object.keys(items).length;
@@ -290,7 +290,7 @@ export function LoteCandidatosPanel({ panel, a, push }: { panel: Extract<Panel, 
           { etiqueta: 'Caduca', valor: dias === null ? '—' : dias < 0 ? 'Vencido' : `${(dias / DIAS_MES).toFixed(1)} meses`, sub: ubic?.fechaCaducidad ? `${formatFechaCaducidad(ubic.fechaCaducidad)}${bucket ? ` · ${bucket.rango}` : ''}` : undefined, tono: dias !== null && dias <= 90 ? 'danger' : undefined },
           { etiqueta: 'Se ofrece a', valor: loteLocal ? `Solo centro ${panel.centro}` : 'Varios centros', sub: loteLocal ? 'lote local' : 'lote compartido' },
           { etiqueta: 'Candidatos', valor: formatNumber(visibles.length), sub: nSelEsteLote ? `${nSelEsteLote} para ofertar` : `de ${candidatos.length} con historial` },
-          { etiqueta: 'Precio oferta', valor: precio(precioLote) },
+          { etiqueta: 'Precio oferta', valor: ubic?.precioNormal ? 'Precio normal' : precio(precioLote) },
         ]}
       />
 

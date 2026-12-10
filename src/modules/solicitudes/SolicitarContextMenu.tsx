@@ -3,6 +3,8 @@ import { CheckCircle2, CheckSquare, ClipboardList, Copy, Eye, Square } from 'luc
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { useClipboard } from '@/hooks/useClipboard';
 import { CopiarClicItems } from '@/components/navigation/CopiarClicItems';
+import { BuscarParecidosItem } from '@/modules/parecidos/BuscarParecidosItem';
+import type { PedidoParecidos } from '@/store/parecidosStore';
 
 /** One "Copiar {label}" menu entry — value is copied verbatim, label is what
  * shows in "Copiar {label}" and in the success toast. */
@@ -33,13 +35,15 @@ interface SolicitarContextMenuProps {
   copyItems?: CopyItem[];
   /** "Seleccionar" / "Quitar de la selección" para tablas con selección múltiple. */
   seleccion?: { seleccionada: boolean; onToggle: () => void };
+  /** «Buscar parecidos…»: por defecto toma el material de `copyItems` («Material»); pasarlo para dar también el pendiente. */
+  parecidos?: PedidoParecidos;
 }
 
 /** Shared right-click menu — replaces the inline Solicitar
  * buttons/columns previously duplicated across Sugerencias/Inventario/Resumen
  * Sin Sug./Consumo, and adds "Ver detalle" + "Copiar {campo}" so right-click
  * carries more than just Solicitar. */
-export function SolicitarContextMenu({ children, onSolicitar, solicitado, label, onVerDetalle, copyItems, seleccion }: SolicitarContextMenuProps) {
+export function SolicitarContextMenu({ children, onSolicitar, solicitado, label, onVerDetalle, copyItems, seleccion, parecidos }: SolicitarContextMenuProps) {
   const { copy } = useClipboard();
   return (
     <ContextMenu>
@@ -55,6 +59,7 @@ export function SolicitarContextMenu({ children, onSolicitar, solicitado, label,
             <Eye className="size-3.5" /> Ver detalle
           </ContextMenuItem>
         )}
+        <BuscarParecidosItem copyItems={copyItems} parecidos={parecidos} />
         {seleccion && (
           <ContextMenuItem onSelect={seleccion.onToggle}>
             {seleccion.seleccionada ? <Square className="size-3.5" /> : <CheckSquare className="size-3.5" />}

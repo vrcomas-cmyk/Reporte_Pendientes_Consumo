@@ -74,7 +74,7 @@ export function ClienteConocimientoPanel({ panel, a, push }: { panel: Extract<Pa
   // con `replaceTop()` disparado en cada cambio de tab, producía el ciclo de
   // renders que terminaba en "Maximum update depth exceeded".
   const ofertas = useMemo(() => todasOfertas.filter((o) => norm(o.dest) === norm(dest)), [todasOfertas, dest]);
-  const precioLista = panel.prefillMaterial ? a.enrich.matPrecioOferta(panel.prefillMaterial) : undefined;
+  const precioLista = undefined; // sin precio de lista: el precio de oferta no sirve para estimar el descuento
 
   return (
     <div>
